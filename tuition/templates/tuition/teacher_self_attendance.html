@@ -1,0 +1,347 @@
+{% extends 'tuition/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
+    <!-- Header -->
+    <div class="bg-white rounded-2xl px-5 py-3.5 shadow-sm border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-l-4 border-purple-500">
+        <div>
+            <h1 class="text-xl font-bold text-gray-900">My Attendance</h1>
+            <p class="text-xs sm:text-sm text-gray-500">Mark your daily teaching sessions for admin approval and salary tracking.</p>
+        </div>
+        <a href="{% url 'teacher_dashboard' %}" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-3.5 py-1.5 rounded-xl transition-colors">
+            &larr; Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Monthly Stats -->
+    <div class="grid grid-cols-4 gap-2 sm:gap-3 md:gap-4">
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Pending</span><span class="hidden sm:inline">Pending Approval</span></p>
+                <p class="text-lg sm:text-2xl font-extrabold text-amber-600 mt-0.5">{{ pending_count }}</p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Approved</span><span class="hidden sm:inline">Approved (Month)</span></p>
+                <p class="text-lg sm:text-2xl font-extrabold text-green-600 mt-0.5">{{ approved_month_count }}</p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Hours</span><span class="hidden sm:inline">Approved Hours</span></p>
+                <p class="text-lg sm:text-2xl font-extrabold text-purple-600 mt-0.5">{{ approved_month_hours }}<span class="hidden sm:inline text-xs font-semibold text-gray-400"> hrs</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Salary</span><span class="hidden sm:inline">Est. Salary (Month)</span></p>
+                <p class="text-sm sm:text-2xl font-extrabold text-emerald-600 mt-0.5 truncate">&#8377;<span class="sm:hidden">{{ approved_month_salary|floatformat:0 }}</span><span class="hidden sm:inline">{{ approved_month_salary|floatformat:2 }}</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Mark Self Attendance Form -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-fit">
+            <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-purple-500"></span>
+                Mark Attendance
+            </h2>
+
+            <form method="POST" action="{% url 'teacher_self_attendance' %}" class="space-y-4" id="teacher-attendance-form">
+                {% csrf_token %}
+
+                {% if assigned_centres|length > 1 %}
+                <div>
+                    <label for="centre_id" class="block text-sm font-medium text-gray-700 mb-1">Centre <span class="text-red-500">*</span></label>
+                    <select id="centre_id" name="centre_id" required class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5 bg-white">
+                        <option value="">-- Select Centre --</option>
+                        {% for c in assigned_centres %}
+                            <option value="{{ c.id }}">{{ c.name }} ({{ c.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% elif assigned_centres|length == 1 %}
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Centre</label>
+                    <div class="px-3 py-2.5 rounded-xl bg-indigo-50 border border-indigo-100 text-sm font-semibold text-indigo-700">
+                        {{ assigned_centres.0.name }} ({{ assigned_centres.0.code }})
+                    </div>
+                    <input type="hidden" id="centre_id" name="centre_id" value="{{ assigned_centres.0.id }}">
+                </div>
+                {% endif %}
+
+                <div>
+                    <label for="date" class="block text-sm font-medium text-gray-700 mb-1">Date <span class="text-red-500">*</span></label>
+                    <input type="date" id="date" name="date" value="{{ today|date:'Y-m-d' }}" required class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="time_in" class="block text-sm font-medium text-gray-700 mb-1">Time In <span class="text-red-500">*</span></label>
+                        <input type="time" id="time_in" name="time_in" required class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5">
+                    </div>
+                    <div>
+                        <label for="time_out" class="block text-sm font-medium text-gray-700 mb-1">Time Out <span class="text-red-500">*</span></label>
+                        <input type="time" id="time_out" name="time_out" required class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5">
+                    </div>
+                </div>
+
+                <div id="duration-preview" class="hidden px-3 py-2 rounded-xl text-xs font-semibold"></div>
+
+                <div>
+                    <label for="subject_id" class="block text-sm font-medium text-gray-700 mb-1">Subject <span class="text-red-500">*</span></label>
+                    <select id="subject_id" name="subject_id" required class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5 bg-white">
+                        <option value="">-- Select Subject --</option>
+                        {% for s in assigned_subjects %}
+                            <option value="{{ s.id }}" data-centre-id="{{ s.class_group.centre_id|default:'' }}">
+                                {{ s.name }} &mdash; {{ s.class_group.name }}{% if assigned_centres|length > 1 and s.class_group.centre %} ({{ s.class_group.centre.code }}){% endif %}
+                            </option>
+                        {% endfor %}
+                        <option value="other">Other (Type manually)</option>
+                    </select>
+                </div>
+
+                <div id="other-subject-wrapper" class="hidden">
+                    <label for="other_subject" class="block text-sm font-medium text-gray-700 mb-1">Other Subject Name <span class="text-red-500">*</span></label>
+                    <input type="text" id="other_subject" name="other_subject" placeholder="e.g. Spoken English, Revision Class..." class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5">
+                </div>
+
+                <div>
+                    <label for="portion" class="block text-sm font-medium text-gray-700 mb-1">Portion Covered <span class="text-red-500">*</span></label>
+                    <textarea id="portion" name="portion" rows="3" required placeholder="Describe the chapter, topics, or exercises covered..." class="block w-full rounded-xl border border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 text-sm px-3 py-2.5"></textarea>
+                </div>
+
+                <button type="submit" class="w-full py-3 px-4 rounded-xl shadow-sm text-sm font-bold text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transition-colors cursor-pointer">
+                    Submit Attendance for Approval
+                </button>
+            </form>
+        </div>
+
+        <!-- Attendance History -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-gray-900">My Attendance History</h2>
+                <span class="text-xs font-semibold text-gray-500">{{ my_attendances.count }} total record(s)</span>
+            </div>
+
+            <!-- Desktop Table -->
+            <div class="overflow-x-auto hidden md:block">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date &amp; Time</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Centre</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Subject &amp; Portion</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Hours</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
+                            <th class="px-5 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-100">
+                        {% for att in my_attendances %}
+                        <tr class="hover:bg-gray-50/60">
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-semibold text-gray-900">{{ att.date|date:"d M Y" }}</p>
+                                <p class="text-xs text-gray-500">{{ att.time_in|time:"h:i A" }} &ndash; {{ att.time_out|time:"h:i A" }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap text-xs">
+                                {% if att.centre %}
+                                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">{{ att.centre.name }}</span>
+                                {% else %}
+                                    <span class="text-gray-400">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-5 py-4">
+                                <p class="text-sm font-semibold text-gray-800">{{ att.subject_display }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5 max-w-xs whitespace-pre-line">{{ att.portion }}</p>
+                                {% if att.admin_remarks %}
+                                    <p class="text-xs text-red-600 mt-1 italic">Admin note: {{ att.admin_remarks }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-bold text-gray-900">{{ att.duration_hours }} hrs</p>
+                                <p class="text-xs text-gray-400">{{ att.duration_display }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                {% if att.status == 'approved' %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">Approved</span>
+                                {% elif att.status == 'rejected' %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700">Rejected</span>
+                                {% else %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap text-right text-xs">
+                                {% if att.status == 'pending' %}
+                                <form method="POST" action="{% url 'teacher_delete_attendance' att.id %}" onsubmit="return confirm('Remove this pending attendance entry?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="text-red-600 hover:text-red-800 font-semibold cursor-pointer">Delete</button>
+                                </form>
+                                {% else %}
+                                    <span class="text-gray-300">&mdash;</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-10 text-center text-sm text-gray-500">No attendance marked yet. Use the form to mark your first session.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div class="md:hidden divide-y divide-gray-100">
+                {% for att in my_attendances %}
+                <div class="p-4 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-gray-900">{{ att.date|date:"d M Y" }} &bull; {{ att.duration_display }}</p>
+                            <p class="text-xs text-gray-500">{{ att.time_in|time:"h:i A" }} &ndash; {{ att.time_out|time:"h:i A" }} ({{ att.duration_hours }} hrs)</p>
+                        </div>
+                        {% if att.status == 'approved' %}
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">Approved</span>
+                        {% elif att.status == 'rejected' %}
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">Rejected</span>
+                        {% else %}
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Pending</span>
+                        {% endif %}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        {% if att.centre %}
+                            <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">{{ att.centre.name }}</span>
+                        {% endif %}
+                        <span class="font-semibold text-gray-800">{{ att.subject_display }}</span>
+                    </div>
+                    <p class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg whitespace-pre-line">{{ att.portion }}</p>
+                    {% if att.admin_remarks %}
+                        <p class="text-xs text-red-600 italic">Admin note: {{ att.admin_remarks }}</p>
+                    {% endif %}
+                    {% if att.status == 'pending' %}
+                    <div class="flex justify-end">
+                        <form method="POST" action="{% url 'teacher_delete_attendance' att.id %}" onsubmit="return confirm('Remove this pending attendance entry?');">
+                            {% csrf_token %}
+                            <button type="submit" class="text-xs text-red-600 font-semibold hover:underline cursor-pointer">Delete</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="p-8 text-center text-sm text-gray-500">No attendance marked yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const centreEl = document.getElementById('centre_id');
+        const subjectSelect = document.getElementById('subject_id');
+        const otherWrapper = document.getElementById('other-subject-wrapper');
+        const otherInput = document.getElementById('other_subject');
+        const timeIn = document.getElementById('time_in');
+        const timeOut = document.getElementById('time_out');
+        const preview = document.getElementById('duration-preview');
+        const form = document.getElementById('teacher-attendance-form');
+
+        function toggleOtherSubject() {
+            const isOther = subjectSelect && subjectSelect.value === 'other';
+            if (otherWrapper && otherInput) {
+                otherWrapper.classList.toggle('hidden', !isOther);
+                otherInput.required = isOther;
+                if (!isOther) otherInput.value = '';
+            }
+        }
+
+        function filterSubjectsByCentre() {
+            if (!centreEl || !subjectSelect) return;
+            const selectedCentreId = centreEl.value;
+            let reset = false;
+            Array.from(subjectSelect.options).forEach(opt => {
+                if (!opt.value || opt.value === 'other') return;
+                const optCentre = opt.dataset.centreId || '';
+                const visible = !selectedCentreId || !optCentre || optCentre === selectedCentreId;
+                opt.hidden = !visible;
+                opt.disabled = !visible;
+                if (!visible && opt.selected) reset = true;
+            });
+            if (reset) {
+                subjectSelect.value = '';
+                toggleOtherSubject();
+            }
+        }
+
+        function updateDurationPreview() {
+            if (!timeIn || !timeOut || !preview) return;
+            if (!timeIn.value || !timeOut.value) {
+                preview.classList.add('hidden');
+                return;
+            }
+            const [inH, inM] = timeIn.value.split(':').map(Number);
+            const [outH, outM] = timeOut.value.split(':').map(Number);
+            const diffMins = (outH * 60 + outM) - (inH * 60 + inM);
+            preview.classList.remove('hidden');
+            if (diffMins <= 0) {
+                preview.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-red-50 text-red-700 border border-red-200';
+                preview.textContent = 'Time Out must be later than Time In.';
+            } else {
+                const h = Math.floor(diffMins / 60);
+                const m = diffMins % 60;
+                const decHours = (diffMins / 60).toFixed(2);
+                preview.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100';
+                preview.textContent = `Duration: ${h ? h + 'h ' : ''}${m ? m + 'm' : ''} (${decHours} hrs)`.trim();
+            }
+        }
+
+        if (subjectSelect) {
+            subjectSelect.addEventListener('change', toggleOtherSubject);
+            toggleOtherSubject();
+        }
+        if (centreEl) {
+            centreEl.addEventListener('change', filterSubjectsByCentre);
+            filterSubjectsByCentre();
+        }
+        if (timeIn && timeOut) {
+            timeIn.addEventListener('change', updateDurationPreview);
+            timeOut.addEventListener('change', updateDurationPreview);
+        }
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                if (timeIn.value && timeOut.value) {
+                    const [inH, inM] = timeIn.value.split(':').map(Number);
+                    const [outH, outM] = timeOut.value.split(':').map(Number);
+                    if ((outH * 60 + outM) <= (inH * 60 + inM)) {
+                        e.preventDefault();
+                        updateDurationPreview();
+                    }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

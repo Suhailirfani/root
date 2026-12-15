@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils import timezone
-from tuition.models import Centre, UserProfile, ClassGroup, Student, Exam, Subject, MarkEntry, Attendance, HomeTask
+from tuition.models import Centre, UserProfile, ClassGroup, Student, Exam, Subject, MarkEntry, Attendance, HomeTask, TeacherAttendance, StudentFee, FeePayment
 
 class MultiCentreTests(TestCase):
     def setUp(self):
@@ -201,6 +201,18 @@ class MultiCentreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.class_town.name)
         self.assertContains(response, self.class_city.name)
+        self.assertIn(self.teacher_town, list(response.context['teachers']))
+
+        # 1b. Create new class with an assigned teacher
+        create_resp = self.admin_client.post(reverse('admin_classes'), {
+            'name': 'Grade 12 Physics',
+            'centre_id': self.town_branch.id,
+            'teacher_id': self.teacher_town.id,
+        })
+        self.assertEqual(create_resp.status_code, 302)
+        created_class = ClassGroup.objects.get(name='Grade 12 Physics', centre=self.town_branch)
+        self.assertEqual(created_class.teacher, self.teacher_town)
+        created_class.delete()
         
         # 2. Edit class as global admin
         response = self.admin_client.post(reverse('admin_edit_class', args=[self.class_town.id]), {
@@ -461,5 +473,535 @@ class WorkingDaysAccessTests(TestCase):
         response = self.client.get(reverse('admin_working_days'))
         self.assertEqual(response.status_code, 302)
         self.assertRedirects(response, reverse('admin_login') + '?next=' + reverse('admin_working_days'))
+
+
+class MultiCentreTeacherTests(TestCase):
+    def setUp(self):
+        self.town_branch = Centre.objects.create(name="Town Branch", code="TB")
+        self.city_branch = Centre.objects.create(name="City Branch", code="CB")
+        self.north_branch = Centre.objects.create(name="North Branch", code="NB")
+
+        self.admin_user = User.objects.create_superuser(
+            username="superadmin", email="admin@test.com", password="adminpassword"
+        )
+        UserProfile.objects.create(user=self.admin_user, role="admin", centre=None)
+
+        self.class_town = ClassGroup.objects.create(name="Grade 10 Town", centre=self.town_branch)
+        self.class_city = ClassGroup.objects.create(name="Grade 10 City", centre=self.city_branch)
+        self.class_north = ClassGroup.objects.create(name="Grade 10 North", centre=self.north_branch)
+
+        self.admin_client = Client()
+        self.admin_client.login(username="superadmin", password="adminpassword")
+
+    def test_add_and_edit_teacher_with_multiple_centres(self):
+        # 1. Create teacher assigned to Town and City branches
+        response = self.admin_client.post(reverse('admin_teachers'), {
+            'username': 'multiteacher',
+            'email': 'multi@test.com',
+            'first_name': 'Multi',
+            'last_name': 'Teacher',
+            'password': 'password123',
+            'centres_submitted': '1',
+            'centre_ids': [self.town_branch.id, self.city_branch.id],
+        })
+        self.assertEqual(response.status_code, 302)
+
+        teacher = User.objects.get(username='multiteacher')
+        assigned_ids = set(teacher.profile.get_centres().values_list('id', flat=True))
+        self.assertEqual(assigned_ids, {self.town_branch.id, self.city_branch.id})
+
+        # 2. Teacher sees classes from both Town and City, but not North
+        teacher_client = Client()
+        teacher_client.login(username='multiteacher', password='password123')
+        dash_resp = teacher_client.get(reverse('teacher_dashboard'))
+        self.assertEqual(dash_resp.status_code, 200)
+        class_ids = set(dash_resp.context['classes'].values_list('id', flat=True))
+        self.assertEqual(class_ids, {self.class_town.id, self.class_city.id})
+
+        # Allowed to access Town and City classes, blocked from North
+        self.assertEqual(teacher_client.get(reverse('mark_attendance', args=[self.class_town.id])).status_code, 200)
+        self.assertEqual(teacher_client.get(reverse('mark_attendance', args=[self.class_city.id])).status_code, 200)
+        self.assertEqual(teacher_client.get(reverse('mark_attendance', args=[self.class_north.id])).status_code, 404)
+
+        # 3. Admin sees this teacher when filtering by either Town or City, not North
+        self.admin_client.get(reverse('admin_switch_centre', args=[self.town_branch.id]))
+        resp_town = self.admin_client.get(reverse('admin_teachers'))
+        self.assertIn(teacher, list(resp_town.context['teachers']))
+
+        self.admin_client.get(reverse('admin_switch_centre', args=[self.city_branch.id]))
+        resp_city = self.admin_client.get(reverse('admin_teachers'))
+        self.assertIn(teacher, list(resp_city.context['teachers']))
+
+        self.admin_client.get(reverse('admin_switch_centre', args=[self.north_branch.id]))
+        resp_north = self.admin_client.get(reverse('admin_teachers'))
+        self.assertNotIn(teacher, list(resp_north.context['teachers']))
+
+        # Reset filter to All Centres
+        self.admin_client.get(reverse('admin_switch_centre', args=[0]))
+
+        # 4. Edit teacher to switch centres from (Town, City) to (City, North)
+        edit_get = self.admin_client.get(reverse('admin_edit_teacher', args=[teacher.id]))
+        self.assertEqual(edit_get.status_code, 200)
+        self.assertEqual(set(edit_get.context['teacher_centre_ids']), {self.town_branch.id, self.city_branch.id})
+
+        edit_post = self.admin_client.post(reverse('admin_edit_teacher', args=[teacher.id]), {
+            'first_name': 'Multi',
+            'last_name': 'Updated',
+            'email': 'multi@test.com',
+            'centre_ids': [self.city_branch.id, self.north_branch.id],
+        })
+        self.assertEqual(edit_post.status_code, 302)
+
+        teacher.refresh_from_db()
+        teacher.profile.refresh_from_db()
+        new_assigned_ids = set(teacher.profile.get_centres().values_list('id', flat=True))
+        self.assertEqual(new_assigned_ids, {self.city_branch.id, self.north_branch.id})
+
+        # Verify updated access: Town is now 404, North is now 200
+        self.assertEqual(teacher_client.get(reverse('mark_attendance', args=[self.class_town.id])).status_code, 404)
+        self.assertEqual(teacher_client.get(reverse('mark_attendance', args=[self.class_city.id])).status_code, 200)
+        self.assertEqual(teacher_client.get(reverse('mark_attendance', args=[self.class_north.id])).status_code, 200)
+
+    def test_add_and_edit_teacher_requires_at_least_one_centre(self):
+        # Add teacher with centres_submitted=1 and no centre_ids should not create user
+        resp = self.admin_client.post(reverse('admin_teachers'), {
+            'username': 'nocentreteacher',
+            'email': 'no@test.com',
+            'first_name': 'No',
+            'last_name': 'Centre',
+            'password': 'password123',
+            'centres_submitted': '1',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(User.objects.filter(username='nocentreteacher').exists())
+
+        # Create valid teacher then try editing with empty centre_ids
+        teacher = User.objects.create_user(username='validteacher', first_name='Valid', password='password123')
+        profile = UserProfile.objects.create(user=teacher, role='teacher', centre=self.town_branch)
+        profile.centres.add(self.town_branch)
+
+        edit_resp = self.admin_client.post(reverse('admin_edit_teacher', args=[teacher.id]), {
+            'first_name': 'Valid',
+            'last_name': 'Still',
+            'email': '',
+        })
+        self.assertEqual(edit_resp.status_code, 302)
+        profile.refresh_from_db()
+        self.assertEqual(set(profile.get_centres().values_list('id', flat=True)), {self.town_branch.id})
+
+
+class TeacherAttendanceAndSalaryTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        self.Decimal = Decimal
+        self.town_branch = Centre.objects.create(name="Town Branch", code="TB")
+        self.city_branch = Centre.objects.create(name="City Branch", code="CB")
+        self.north_branch = Centre.objects.create(name="North Branch", code="NB")
+
+        self.admin_user = User.objects.create_superuser(
+            username="admin_att", email="admin@test.com", password="adminpassword"
+        )
+        UserProfile.objects.create(user=self.admin_user, role="admin", centre=None)
+
+        self.teacher = User.objects.create_user(
+            username="teacher_att", first_name="Asha", last_name="K", password="teacherpassword"
+        )
+        self.teacher_profile = UserProfile.objects.create(
+            user=self.teacher, role="teacher", centre=self.town_branch, hourly_rate=Decimal('400.00')
+        )
+        self.teacher_profile.centres.set([self.town_branch, self.city_branch])
+
+        self.class_town = ClassGroup.objects.create(name="Class 10", centre=self.town_branch, teacher=self.teacher)
+        self.subject_phy = Subject.objects.create(name="Physics", class_group=self.class_town)
+
+        self.admin_client = Client()
+        self.admin_client.login(username="admin_att", password="adminpassword")
+
+        self.teacher_client = Client()
+        self.teacher_client.login(username="teacher_att", password="teacherpassword")
+
+    def test_teacher_self_attendance_approval_and_salary_workflow(self):
+        today = timezone.now().date()
+        today_str = today.strftime('%Y-%m-%d')
+
+        # 1. Teacher views self-attendance form and sees both assigned centres + assigned subject
+        get_resp = self.teacher_client.get(reverse('teacher_self_attendance'))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, "Town Branch")
+        self.assertContains(get_resp, "City Branch")
+        self.assertContains(get_resp, "Physics")
+
+        # 2. Teacher submits attendance with assigned subject (1.5 hours = 90 mins)
+        post_resp = self.teacher_client.post(reverse('teacher_self_attendance'), {
+            'centre_id': self.town_branch.id,
+            'date': today_str,
+            'time_in': '09:00',
+            'time_out': '10:30',
+            'subject_id': self.subject_phy.id,
+            'portion': 'Chapter 1: Laws of Motion',
+        })
+        self.assertEqual(post_resp.status_code, 302)
+        att1 = TeacherAttendance.objects.get(teacher=self.teacher, subject=self.subject_phy)
+        self.assertEqual(att1.status, 'pending')
+        self.assertEqual(att1.duration_minutes, 90)
+        self.assertEqual(att1.duration_hours, self.Decimal('1.50'))
+
+        # 3. Teacher submits another session at second centre with 'other' subject (2.0 hours)
+        post_resp2 = self.teacher_client.post(reverse('teacher_self_attendance'), {
+            'centre_id': self.city_branch.id,
+            'date': today_str,
+            'time_in': '14:00',
+            'time_out': '16:00',
+            'subject_id': 'other',
+            'other_subject': 'Exam Revision',
+            'portion': 'Mock paper discussion',
+        })
+        self.assertEqual(post_resp2.status_code, 302)
+        att2 = TeacherAttendance.objects.get(teacher=self.teacher, other_subject='Exam Revision')
+        self.assertEqual(att2.centre, self.city_branch)
+        self.assertEqual(att2.status, 'pending')
+        self.assertEqual(att2.duration_hours, self.Decimal('2.00'))
+
+        # 4. Admin sees 2 pending entries, 0 approved, salary = 0.00 before approval
+        admin_resp = self.admin_client.get(reverse('admin_teacher_attendance'), {
+            'month': today.month, 'year': today.year
+        })
+        self.assertEqual(admin_resp.status_code, 200)
+        self.assertEqual(admin_resp.context['pending_count'], 2)
+        self.assertEqual(admin_resp.context['approved_count'], 0)
+        self.assertEqual(admin_resp.context['grand_total_salary'], self.Decimal('0.00'))
+
+        # 5. Admin approves att1 and att2 -> both move to approved list & salary = 3.50 * 400 = 1400.00
+        self.admin_client.post(reverse('admin_approve_teacher_attendance', args=[att1.id]))
+        self.admin_client.post(reverse('admin_approve_teacher_attendance', args=[att2.id]))
+        att1.refresh_from_db()
+        att2.refresh_from_db()
+        self.assertEqual(att1.status, 'approved')
+        self.assertEqual(att1.approved_by, self.admin_user)
+        self.assertEqual(att2.status, 'approved')
+
+        admin_resp_after = self.admin_client.get(reverse('admin_teacher_attendance'), {
+            'month': today.month, 'year': today.year
+        })
+        self.assertEqual(admin_resp_after.context['pending_count'], 0)
+        self.assertEqual(admin_resp_after.context['approved_count'], 2)
+        self.assertEqual(admin_resp_after.context['grand_total_hours'], self.Decimal('3.50'))
+        self.assertEqual(admin_resp_after.context['grand_total_salary'], self.Decimal('1400.00'))
+
+        # 6. Admin updates hourly rate to 500 -> salary recalculates to 3.50 * 500 = 1750.00
+        rate_resp = self.admin_client.post(reverse('admin_update_teacher_rate', args=[self.teacher.id]), {
+            'hourly_rate': '500.00'
+        })
+        self.assertEqual(rate_resp.status_code, 302)
+        self.teacher_profile.refresh_from_db()
+        self.assertEqual(self.teacher_profile.hourly_rate, self.Decimal('500.00'))
+
+        admin_resp_rate = self.admin_client.get(reverse('admin_teacher_attendance'), {
+            'month': today.month, 'year': today.year
+        })
+        self.assertEqual(admin_resp_rate.context['grand_total_salary'], self.Decimal('1750.00'))
+
+        # 7. Teacher cannot delete an already approved attendance entry
+        self.teacher_client.post(reverse('teacher_delete_attendance', args=[att1.id]))
+        self.assertTrue(TeacherAttendance.objects.filter(id=att1.id).exists())
+
+    def test_teacher_attendance_validations_and_rejection(self):
+        today_str = timezone.now().date().strftime('%Y-%m-%d')
+
+        # Invalid time range (time_out <= time_in) should not save
+        self.teacher_client.post(reverse('teacher_self_attendance'), {
+            'centre_id': self.town_branch.id,
+            'date': today_str,
+            'time_in': '11:00',
+            'time_out': '10:00',
+            'subject_id': self.subject_phy.id,
+            'portion': 'Invalid time test',
+        })
+        self.assertEqual(TeacherAttendance.objects.count(), 0)
+
+        # Unassigned centre should not save
+        self.teacher_client.post(reverse('teacher_self_attendance'), {
+            'centre_id': self.north_branch.id,
+            'date': today_str,
+            'time_in': '09:00',
+            'time_out': '10:00',
+            'subject_id': self.subject_phy.id,
+            'portion': 'Unassigned centre test',
+        })
+        self.assertEqual(TeacherAttendance.objects.count(), 0)
+
+        # Valid submission, then admin rejects with remarks
+        self.teacher_client.post(reverse('teacher_self_attendance'), {
+            'centre_id': self.town_branch.id,
+            'date': today_str,
+            'time_in': '09:00',
+            'time_out': '10:00',
+            'subject_id': self.subject_phy.id,
+            'portion': 'Rejected entry test',
+        })
+        entry = TeacherAttendance.objects.get(teacher=self.teacher)
+        self.admin_client.post(reverse('admin_reject_teacher_attendance', args=[entry.id]), {
+            'admin_remarks': 'Duplicate entry'
+        })
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, 'rejected')
+        self.assertEqual(entry.admin_remarks, 'Duplicate entry')
+
+    def test_varying_hourly_salaries_via_add_and_edit_teacher_forms(self):
+        today = timezone.now().date()
+
+        # Add Teacher A with hourly_rate = 350 and Teacher B with hourly_rate = 600
+        self.admin_client.post(reverse('admin_teachers'), {
+            'username': 'teacher_a',
+            'email': 'a@test.com',
+            'first_name': 'Teacher',
+            'last_name': 'A',
+            'password': 'password123',
+            'hourly_rate': '350',
+            'centres_submitted': '1',
+            'centre_ids': [self.town_branch.id],
+        })
+        self.admin_client.post(reverse('admin_teachers'), {
+            'username': 'teacher_b',
+            'email': 'b@test.com',
+            'first_name': 'Teacher',
+            'last_name': 'B',
+            'password': 'password123',
+            'hourly_rate': '600',
+            'centres_submitted': '1',
+            'centre_ids': [self.town_branch.id],
+        })
+
+        t_a = User.objects.get(username='teacher_a')
+        t_b = User.objects.get(username='teacher_b')
+        self.assertEqual(t_a.profile.hourly_rate, self.Decimal('350.00'))
+        self.assertEqual(t_b.profile.hourly_rate, self.Decimal('600.00'))
+
+        # Edit Teacher A's hourly salary to 450 via Edit Teacher form
+        self.admin_client.post(reverse('admin_edit_teacher', args=[t_a.id]), {
+            'first_name': 'Teacher',
+            'last_name': 'A',
+            'email': 'a@test.com',
+            'hourly_rate': '450',
+            'centre_ids': [self.town_branch.id],
+        })
+        t_a.profile.refresh_from_db()
+        self.assertEqual(t_a.profile.hourly_rate, self.Decimal('450.00'))
+
+        # Create approved 2-hour sessions for both teachers
+        from datetime import time
+        TeacherAttendance.objects.create(
+            teacher=t_a, centre=self.town_branch, date=today,
+            time_in=time(9, 0), time_out=time(11, 0),
+            other_subject='Maths', portion='Algebra', status='approved',
+            approved_by=self.admin_user, approved_at=timezone.now()
+        )
+        TeacherAttendance.objects.create(
+            teacher=t_b, centre=self.town_branch, date=today,
+            time_in=time(11, 0), time_out=time(13, 0),
+            other_subject='Science', portion='Optics', status='approved',
+            approved_by=self.admin_user, approved_at=timezone.now()
+        )
+
+        resp = self.admin_client.get(reverse('admin_teacher_attendance'), {
+            'month': today.month, 'year': today.year, 'tab': 'salary'
+        })
+        rows_by_username = {r['teacher'].username: r for r in resp.context['salary_rows']}
+        # Teacher A: 2 hrs * 450 = 900.00; Teacher B: 2 hrs * 600 = 1200.00
+        self.assertEqual(rows_by_username['teacher_a']['salary'], self.Decimal('900.00'))
+        self.assertEqual(rows_by_username['teacher_b']['salary'], self.Decimal('1200.00'))
+        self.assertEqual(resp.context['grand_total_salary'], self.Decimal('2100.00'))
+
+
+class SubjectAndTeacherAssignmentTests(TestCase):
+    def setUp(self):
+        self.town_branch = Centre.objects.create(name="Town Branch", code="TB")
+        self.admin_user = User.objects.create_superuser(
+            username="subj_admin", email="admin@test.com", password="adminpassword"
+        )
+        UserProfile.objects.create(user=self.admin_user, role="admin", centre=None)
+
+        self.teacher1 = User.objects.create_user(username="t_one", first_name="One", password="password123")
+        p1 = UserProfile.objects.create(user=self.teacher1, role="teacher", centre=self.town_branch)
+        p1.centres.add(self.town_branch)
+
+        self.teacher2 = User.objects.create_user(username="t_two", first_name="Two", password="password123")
+        p2 = UserProfile.objects.create(user=self.teacher2, role="teacher", centre=self.town_branch)
+        p2.centres.add(self.town_branch)
+
+        self.class10 = ClassGroup.objects.create(name="Class 10", centre=self.town_branch)
+        self.class9 = ClassGroup.objects.create(name="Class 9", centre=self.town_branch)
+
+        self.admin_client = Client()
+        self.admin_client.login(username="subj_admin", password="adminpassword")
+
+    def test_subject_crud_with_teacher_assignment(self):
+        # 1. Create subject via top-level Manage Subjects page with assigned teacher1
+        resp = self.admin_client.post(reverse('admin_all_subjects'), {
+            'class_id': self.class10.id,
+            'name': 'Chemistry',
+            'teacher_ids': [self.teacher1.id],
+        })
+        self.assertEqual(resp.status_code, 302)
+        chem = Subject.objects.get(name='Chemistry', class_group=self.class10)
+        self.assertEqual(set(chem.teachers.values_list('id', flat=True)), {self.teacher1.id})
+
+        # 2. Create subject via per-class subjects page with both teachers
+        resp2 = self.admin_client.post(reverse('admin_subjects', args=[self.class10.id]), {
+            'name': 'Biology',
+            'teacher_ids': [self.teacher1.id, self.teacher2.id],
+        })
+        self.assertEqual(resp2.status_code, 302)
+        bio = Subject.objects.get(name='Biology', class_group=self.class10)
+        self.assertEqual(set(bio.teachers.values_list('id', flat=True)), {self.teacher1.id, self.teacher2.id})
+
+        # 3. Edit Chemistry: rename, move to Class 9, reassign to teacher2 only
+        edit_resp = self.admin_client.post(reverse('admin_edit_subject', args=[chem.id]), {
+            'name': 'Organic Chemistry',
+            'class_id': self.class9.id,
+            'teachers_submitted': '1',
+            'teacher_ids': [self.teacher2.id],
+            'next': reverse('admin_all_subjects'),
+        })
+        self.assertEqual(edit_resp.status_code, 302)
+        chem.refresh_from_db()
+        self.assertEqual(chem.name, 'Organic Chemistry')
+        self.assertEqual(chem.class_group, self.class9)
+        self.assertEqual(set(chem.teachers.values_list('id', flat=True)), {self.teacher2.id})
+
+        # 4. Delete Biology
+        del_resp = self.admin_client.post(reverse('admin_delete_subject', args=[bio.id]), {
+            'next': reverse('admin_all_subjects'),
+        })
+        self.assertEqual(del_resp.status_code, 302)
+        self.assertFalse(Subject.objects.filter(id=bio.id).exists())
+
+    def test_add_and_edit_teacher_with_multiple_subjects(self):
+        s_math = Subject.objects.create(name='Maths', class_group=self.class10)
+        s_phy = Subject.objects.create(name='Physics', class_group=self.class10)
+        s_eng = Subject.objects.create(name='English', class_group=self.class9)
+
+        # 1. Add teacher selecting multiple subjects (Maths, Physics)
+        resp = self.admin_client.post(reverse('admin_teachers'), {
+            'username': 'multi_subj_teacher',
+            'email': 'ms@test.com',
+            'first_name': 'Multi',
+            'last_name': 'Subj',
+            'password': 'password123',
+            'centres_submitted': '1',
+            'centre_ids': [self.town_branch.id],
+            'subject_ids': [s_math.id, s_phy.id],
+        })
+        self.assertEqual(resp.status_code, 302)
+        teacher = User.objects.get(username='multi_subj_teacher')
+        self.assertEqual(set(teacher.assigned_subjects.values_list('id', flat=True)), {s_math.id, s_phy.id})
+
+        # Verify teacher self-attendance dropdown shows their assigned subjects (Maths, Physics) and NOT English
+        t_client = Client()
+        t_client.login(username='multi_subj_teacher', password='password123')
+        att_get = t_client.get(reverse('teacher_self_attendance'))
+        self.assertEqual(set(att_get.context['assigned_subjects'].values_list('id', flat=True)), {s_math.id, s_phy.id})
+
+        # 2. Edit teacher to switch subjects to (Physics, English)
+        edit_resp = self.admin_client.post(reverse('admin_edit_teacher', args=[teacher.id]), {
+            'first_name': 'Multi',
+            'last_name': 'Subj',
+            'email': 'ms@test.com',
+            'centre_ids': [self.town_branch.id],
+            'subjects_submitted': '1',
+            'subject_ids': [s_phy.id, s_eng.id],
+        })
+        self.assertEqual(edit_resp.status_code, 302)
+        self.assertEqual(set(teacher.assigned_subjects.values_list('id', flat=True)), {s_phy.id, s_eng.id})
+        self.assertIn(teacher, s_eng.teachers.all())
+        self.assertNotIn(teacher, s_math.teachers.all())
+
+
+class AdminFeeManagementTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        self.Decimal = Decimal
+        self.town_branch = Centre.objects.create(name="Town Branch", code="TB")
+        self.city_branch = Centre.objects.create(name="City Branch", code="CB")
+
+        self.admin_user = User.objects.create_superuser(
+            username="fee_admin", email="fee@test.com", password="adminpassword"
+        )
+        UserProfile.objects.create(user=self.admin_user, role="admin", centre=None)
+
+        self.class_town = ClassGroup.objects.create(name="Class 10", centre=self.town_branch)
+        self.class_city = ClassGroup.objects.create(name="Class 9", centre=self.city_branch)
+
+        self.s1 = Student.objects.create(student_id="F001", first_name="Aarav", last_name="M", class_group=self.class_town, pin="1111")
+        self.s2 = Student.objects.create(student_id="F002", first_name="Diya", last_name="N", class_group=self.class_town, pin="2222")
+        self.s3 = Student.objects.create(student_id="F003", first_name="Rohan", last_name="V", class_group=self.class_city, pin="3333")
+
+        # s1: Fixed 2000, Paid 2000 -> Pending 0 (Paid)
+        StudentFee.objects.create(student=self.s1, month=12, year=2026, amount=Decimal('2000.00'))
+        FeePayment.objects.create(student=self.s1, month=12, year=2026, amount_paid=Decimal('2000.00'))
+
+        # s2: Fixed 2000, Paid 500 -> Pending 1500 (Partial)
+        StudentFee.objects.create(student=self.s2, month=12, year=2026, amount=Decimal('2000.00'))
+        FeePayment.objects.create(student=self.s2, month=12, year=2026, amount_paid=Decimal('500.00'))
+
+        # s3: Fixed 1500, Paid 0 -> Pending 1500 (Pending)
+        StudentFee.objects.create(student=self.s3, month=12, year=2026, amount=Decimal('1500.00'))
+
+        self.admin_client = Client()
+        self.admin_client.login(username="fee_admin", password="adminpassword")
+
+    def test_admin_fees_overview_and_filters(self):
+        # 1. All students overview (grouped into 2 separate centre sections)
+        resp = self.admin_client.get(reverse('admin_fees'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['total_students_count'], 3)
+        self.assertEqual(len(resp.context['centre_fee_groups']), 2)
+        groups_by_name = {g['centre_name']: g for g in resp.context['centre_fee_groups']}
+        self.assertEqual(groups_by_name['Town Branch']['total_fixed'], self.Decimal('4000.00'))
+        self.assertEqual(groups_by_name['Town Branch']['total_paid'], self.Decimal('2500.00'))
+        self.assertEqual(groups_by_name['Town Branch']['total_pending'], self.Decimal('1500.00'))
+        self.assertEqual(groups_by_name['City Branch']['total_fixed'], self.Decimal('1500.00'))
+        self.assertEqual(groups_by_name['City Branch']['total_paid'], self.Decimal('0.00'))
+        self.assertEqual(groups_by_name['City Branch']['total_pending'], self.Decimal('1500.00'))
+
+        self.assertEqual(resp.context['grand_total_fixed'], self.Decimal('5500.00'))
+        self.assertEqual(resp.context['grand_total_paid'], self.Decimal('2500.00'))
+        self.assertEqual(resp.context['grand_total_pending'], self.Decimal('3000.00'))
+
+        # 1b. Filter by centre_id query parameter directly
+        resp_city_param = self.admin_client.get(reverse('admin_fees'), {'centre_id': self.city_branch.id})
+        self.assertEqual(len(resp_city_param.context['centre_fee_groups']), 1)
+        self.assertEqual(resp_city_param.context['centre_fee_groups'][0]['centre_name'], 'City Branch')
+
+        rows = {r['student'].student_id: r for r in resp.context['student_fee_rows']}
+        self.assertEqual(rows['F001']['status'], 'paid')
+        self.assertEqual(rows['F001']['pending_fee'], self.Decimal('0.00'))
+        self.assertEqual(rows['F002']['status'], 'partial')
+        self.assertEqual(rows['F002']['pending_fee'], self.Decimal('1500.00'))
+        self.assertEqual(rows['F003']['status'], 'pending')
+        self.assertEqual(rows['F003']['pending_fee'], self.Decimal('1500.00'))
+
+        # 2. Filter by pending only
+        resp_pending = self.admin_client.get(reverse('admin_fees'), {'status': 'pending'})
+        self.assertEqual(resp_pending.context['total_students_count'], 2)
+        self.assertEqual(resp_pending.context['grand_total_pending'], self.Decimal('3000.00'))
+
+        # 3. Filter by paid only
+        resp_paid = self.admin_client.get(reverse('admin_fees'), {'status': 'paid'})
+        self.assertEqual(resp_paid.context['total_students_count'], 1)
+        self.assertEqual(resp_paid.context['student_fee_rows'][0]['student'], self.s1)
+
+        # 4. Filter by active centre (Town Branch -> F001 and F002 only)
+        self.admin_client.get(reverse('admin_switch_centre', args=[self.town_branch.id]))
+        resp_town = self.admin_client.get(reverse('admin_fees'))
+        self.assertEqual(resp_town.context['total_students_count'], 2)
+        self.assertEqual(resp_town.context['grand_total_fixed'], self.Decimal('4000.00'))
+        self.assertEqual(resp_town.context['grand_total_paid'], self.Decimal('2500.00'))
+        self.assertEqual(resp_town.context['grand_total_pending'], self.Decimal('1500.00'))
+
+
+
+
+
 
 

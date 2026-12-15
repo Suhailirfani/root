@@ -2,77 +2,77 @@
 {% load static %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
     
     <!-- Header Section -->
-    <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-l-4 border-brand-500">
-        <div class="flex items-center gap-4">
-            <div class="h-16 w-16 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <div class="bg-white rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 shadow-sm border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-l-4 border-brand-500">
+        <div class="flex items-center gap-3">
+            <div class="h-11 w-11 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
                 </svg>
             </div>
             <div>
-                <h1 class="text-2xl font-bold text-gray-900">Admin Portal</h1>
-                <p class="text-gray-500">Welcome, {{ request.user.username }}</p>
+                <h1 class="text-lg sm:text-xl font-bold text-gray-900 leading-tight">Admin Portal</h1>
+                <p class="text-xs sm:text-sm text-gray-500">Welcome, {{ request.user.username }}</p>
             </div>
         </div>
-        <div class="flex gap-4">
-            <a href="{% url 'teacher_dashboard' %}" class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
+        <div class="flex gap-3">
+            <a href="{% url 'teacher_dashboard' %}" class="bg-white border border-gray-300 text-gray-700 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium hover:bg-gray-50 transition-colors">
                 Teacher View
             </a>
         </div>
     </div>
 
     <!-- Stats Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+    <div class="grid grid-cols-4 gap-2 sm:gap-3 md:gap-4">
         <!-- Total Students -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
-            <div>
-                <p class="text-sm font-medium text-gray-500 mb-1">Total Students</p>
-                <p class="text-4xl font-extrabold text-gray-900">{{ total_students }}</p>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2.5 sm:p-3 md:px-4 md:py-3 flex flex-col-reverse md:flex-row items-center md:justify-between text-center md:text-left gap-1.5 md:gap-2 hover:shadow-md transition-shadow">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-medium text-gray-500 leading-tight mb-0.5">Students</p>
+                <p class="text-lg sm:text-xl md:text-2xl font-extrabold text-gray-900 leading-none">{{ total_students }}</p>
             </div>
-            <div class="h-14 w-14 bg-blue-50 text-blue-500 rounded-2xl flex items-center justify-center transform rotate-3">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div class="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 bg-blue-50 text-blue-500 rounded-xl flex items-center justify-center md:transform md:rotate-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                 </svg>
             </div>
         </div>
 
         <!-- Total Teachers -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
-            <div>
-                <p class="text-sm font-medium text-gray-500 mb-1">Total Teachers</p>
-                <p class="text-4xl font-extrabold text-gray-900">{{ total_teachers }}</p>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2.5 sm:p-3 md:px-4 md:py-3 flex flex-col-reverse md:flex-row items-center md:justify-between text-center md:text-left gap-1.5 md:gap-2 hover:shadow-md transition-shadow">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-medium text-gray-500 leading-tight mb-0.5">Teachers</p>
+                <p class="text-lg sm:text-xl md:text-2xl font-extrabold text-gray-900 leading-none">{{ total_teachers }}</p>
             </div>
-            <div class="h-14 w-14 bg-purple-50 text-purple-500 rounded-2xl flex items-center justify-center transform -rotate-3">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div class="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 bg-purple-50 text-purple-500 rounded-xl flex items-center justify-center md:transform md:-rotate-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
             </div>
         </div>
 
         <!-- Present Today -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
-            <div>
-                <p class="text-sm font-medium text-gray-500 mb-1">Present Today</p>
-                <p class="text-4xl font-extrabold text-green-600">{{ total_present }}</p>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2.5 sm:p-3 md:px-4 md:py-3 flex flex-col-reverse md:flex-row items-center md:justify-between text-center md:text-left gap-1.5 md:gap-2 hover:shadow-md transition-shadow">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-medium text-gray-500 leading-tight mb-0.5">Present</p>
+                <p class="text-lg sm:text-xl md:text-2xl font-extrabold text-green-600 leading-none">{{ total_present }}</p>
             </div>
-            <div class="h-14 w-14 bg-green-50 text-green-500 rounded-2xl flex items-center justify-center transform rotate-3">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div class="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 bg-green-50 text-green-500 rounded-xl flex items-center justify-center md:transform md:rotate-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                 </svg>
             </div>
         </div>
 
         <!-- Absent Today -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
-            <div>
-                <p class="text-sm font-medium text-gray-500 mb-1">Absent Today</p>
-                <p class="text-4xl font-extrabold text-red-600">{{ total_absent }}</p>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2.5 sm:p-3 md:px-4 md:py-3 flex flex-col-reverse md:flex-row items-center md:justify-between text-center md:text-left gap-1.5 md:gap-2 hover:shadow-md transition-shadow">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-medium text-gray-500 leading-tight mb-0.5">Absent</p>
+                <p class="text-lg sm:text-xl md:text-2xl font-extrabold text-red-600 leading-none">{{ total_absent }}</p>
             </div>
-            <div class="h-14 w-14 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center transform -rotate-3">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div class="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 bg-red-50 text-red-500 rounded-xl flex items-center justify-center md:transform md:-rotate-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
             </div>
@@ -81,54 +81,83 @@
 
     <!-- Management Sections -->
     <div>
-        <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <h2 class="text-base sm:text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
             System Management
         </h2>
         
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="grid grid-cols-4 gap-2 sm:gap-3 md:gap-4">
             
-            <a href="{% url 'admin_classes' %}" class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <a href="{% url 'admin_classes' %}" class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
-                <h3 class="text-xl font-bold mb-1">Manage Classes</h3>
-                <p class="text-indigo-100 text-sm">Add or edit batches and assign teachers.</p>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Classes</span><span class="hidden md:inline">Manage Classes</span></h3>
+                <p class="hidden md:block text-indigo-100 text-xs leading-snug">Add or edit batches &amp; teachers.</p>
             </a>
 
-            <a href="{% url 'admin_teachers' %}" class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <a href="{% url 'admin_all_subjects' %}" class="bg-gradient-to-br from-sky-500 to-blue-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Subjects</span><span class="hidden md:inline">Manage Subjects</span></h3>
+                <p class="hidden md:block text-sky-100 text-xs leading-snug">Create subjects &amp; assign teachers.</p>
+            </a>
+
+            <a href="{% url 'admin_teachers' %}" class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
-                <h3 class="text-xl font-bold mb-1">Manage Teachers</h3>
-                <p class="text-purple-100 text-sm">Add and onboard teachers to the system.</p>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Teachers</span><span class="hidden md:inline">Manage Teachers</span></h3>
+                <p class="hidden md:block text-purple-100 text-xs leading-snug">Onboard teachers &amp; hourly rates.</p>
             </a>
 
-            <a href="{% url 'admin_students' %}" class="bg-gradient-to-br from-brand-500 to-brand-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <a href="{% url 'admin_students' %}" class="bg-gradient-to-br from-brand-500 to-brand-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
-                <h3 class="text-xl font-bold mb-1">Manage Students</h3>
-                <p class="text-brand-100 text-sm">Enroll new students and assign them to classes.</p>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Students</span><span class="hidden md:inline">Manage Students</span></h3>
+                <p class="hidden md:block text-brand-100 text-xs leading-snug">Enroll students &amp; assign classes.</p>
             </a>
 
-            <a href="{% url 'admin_exams' %}" class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <a href="{% url 'admin_exams' %}" class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                 </svg>
-                <h3 class="text-xl font-bold mb-1">Manage Exams</h3>
-                <p class="text-orange-100 text-sm">Create tests and exams for classes to grade.</p>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Exams</span><span class="hidden md:inline">Manage Exams</span></h3>
+                <p class="hidden md:block text-orange-100 text-xs leading-snug">Create tests &amp; exams to grade.</p>
             </a>
 
-            <a href="{% url 'admin_working_days' %}" class="bg-gradient-to-br from-teal-500 to-teal-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <a href="{% url 'admin_working_days' %}" class="bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
-                <h3 class="text-xl font-bold mb-1">Working Days</h3>
-                <p class="text-teal-100 text-sm">Configure working days for accurate attendance.</p>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Work Days</span><span class="hidden md:inline">Working Days</span></h3>
+                <p class="hidden md:block text-teal-100 text-xs leading-snug">Configure monthly working days.</p>
+            </a>
+
+            <a href="{% url 'admin_teacher_attendance' %}" class="relative bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                {% if pending_teacher_attendance_count > 0 %}
+                <span class="absolute top-1.5 right-1.5 md:top-3 md:right-3 px-1.5 py-0.5 md:px-2 md:py-0.5 rounded-full text-[9px] md:text-[11px] font-extrabold bg-amber-300 text-amber-950 shadow-sm">
+                    {{ pending_teacher_attendance_count }}<span class="hidden md:inline"> Pending</span>
+                </span>
+                {% endif %}
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Staff Att.</span><span class="hidden md:inline">Teacher Attendance</span></h3>
+                <p class="hidden md:block text-emerald-100 text-xs leading-snug">Approve hours &amp; calculate salary.</p>
+            </a>
+
+            <a href="{% url 'admin_fees' %}" class="bg-gradient-to-br from-rose-500 to-rose-600 rounded-xl p-2.5 sm:p-3.5 md:p-4 text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center md:items-start md:justify-start md:text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 mb-1.5 md:mb-2 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <h3 class="text-[11px] sm:text-xs md:text-base font-bold leading-tight md:mb-0.5"><span class="md:hidden">Fees</span><span class="hidden md:inline">Fee Management</span></h3>
+                <p class="hidden md:block text-rose-100 text-xs leading-snug">Track paid &amp; pending student fees.</p>
             </a>
 
         </div>

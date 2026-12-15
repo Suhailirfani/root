@@ -14,57 +14,57 @@
                 <p class="text-gray-500">ID: {{ student.student_id }} &bull; {{ student.class_group.name }}</p>
             </div>
         </div>
-        <div class="flex flex-wrap items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+        <div class="grid grid-cols-4 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-4 w-full sm:w-auto sm:justify-end">
             <!-- Download PDF Button (Backend) -->
-            <a href="{% url 'download_progress_card_pdf' student.id %}" target="_blank" class="flex bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm hover:bg-indigo-700 transition items-center gap-2 cursor-pointer w-full sm:w-auto justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <a href="{% url 'download_progress_card_pdf' student.id %}" target="_blank" class="flex flex-col sm:flex-row bg-indigo-600 text-white px-1.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-[10px] sm:text-sm font-bold shadow-sm hover:bg-indigo-700 transition items-center justify-center gap-1 sm:gap-2 cursor-pointer text-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
-                Download PDF
+                <span><span class="sm:hidden">PDF</span><span class="hidden sm:inline">Download PDF</span></span>
             </a>
-            <div class="bg-gradient-to-br from-brand-50 to-white border border-brand-100 px-6 py-4 rounded-xl text-center shadow-sm min-w-[120px]">
-                <p class="text-sm font-medium text-gray-500 mb-1">Attendance</p>
-                <p class="text-3xl font-bold {% if attendance_percentage >= 80 %}text-green-600{% elif attendance_percentage >= 60 %}text-yellow-600{% else %}text-red-600{% endif %}">
+            <div class="bg-gradient-to-br from-brand-50 to-white border border-brand-100 px-1.5 py-2 sm:px-6 sm:py-4 rounded-xl text-center shadow-sm sm:min-w-[120px] flex flex-col justify-center">
+                <p class="text-[10px] sm:text-sm font-medium text-gray-500 mb-0.5 sm:mb-1 truncate">Attendance</p>
+                <p class="text-sm sm:text-3xl font-bold {% if attendance_percentage >= 80 %}text-green-600{% elif attendance_percentage >= 60 %}text-yellow-600{% else %}text-red-600{% endif %}">
                     {{ attendance_percentage|floatformat:1 }}%
                 </p>
             </div>
             
             <!-- Fee Details Card -->
             {% if is_teacher_viewing %}
-            <a href="{% url 'admin_student_fees' student.id %}" class="bg-gradient-to-br from-rose-50 to-white border border-rose-100 hover:border-rose-300 hover:shadow-md transition-all px-6 py-4 rounded-xl text-center shadow-sm min-w-[130px] block cursor-pointer group">
+            <a href="{% url 'admin_student_fees' student.id %}" class="bg-gradient-to-br from-rose-50 to-white border border-rose-100 hover:border-rose-300 hover:shadow-md transition-all px-1.5 py-2 sm:px-6 sm:py-4 rounded-xl text-center shadow-sm sm:min-w-[130px] flex flex-col justify-center cursor-pointer group">
             {% else %}
-            <a href="{% url 'parent_fee_details' %}" class="bg-gradient-to-br from-rose-50 to-white border border-rose-100 hover:border-rose-300 hover:shadow-md transition-all px-6 py-4 rounded-xl text-center shadow-sm min-w-[130px] block cursor-pointer group">
+            <a href="{% url 'parent_fee_details' %}" class="bg-gradient-to-br from-rose-50 to-white border border-rose-100 hover:border-rose-300 hover:shadow-md transition-all px-1.5 py-2 sm:px-6 sm:py-4 rounded-xl text-center shadow-sm sm:min-w-[130px] flex flex-col justify-center cursor-pointer group">
             {% endif %}
-                <p class="text-sm font-medium text-gray-500 mb-1 group-hover:text-rose-600 transition-colors">Pending Fee</p>
-                <p class="text-3xl font-bold {% if fee_balance_due > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                <p class="text-[10px] sm:text-sm font-medium text-gray-500 mb-0.5 sm:mb-1 group-hover:text-rose-600 transition-colors truncate"><span class="sm:hidden">Fee Due</span><span class="hidden sm:inline">Pending Fee</span></p>
+                <p class="text-sm sm:text-3xl font-bold {% if fee_balance_due > 0 %}text-red-600{% else %}text-green-600{% endif %}">
                     ₹{{ fee_balance_due|floatformat:0 }}
                 </p>
-                <p class="text-[10px] text-gray-400 mt-1 font-bold uppercase tracking-wider group-hover:underline">
+                <p class="hidden sm:block text-[10px] text-gray-400 mt-1 font-bold uppercase tracking-wider group-hover:underline">
                     {% if is_teacher_viewing %}Manage Fees{% else %}Detailed History{% endif %}
                 </p>
             </a>
 
-            <div class="bg-gradient-to-br from-gray-50 to-white border border-gray-200 px-5 py-4 rounded-xl text-center shadow-sm min-w-[120px] flex flex-col items-center justify-center">
-                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Today's Status</p>
+            <div class="bg-gradient-to-br from-gray-50 to-white border border-gray-200 px-1.5 py-2 sm:px-5 sm:py-4 rounded-xl text-center shadow-sm sm:min-w-[120px] flex flex-col items-center justify-center">
+                <p class="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 sm:mb-1.5"><span class="sm:hidden">Today</span><span class="hidden sm:inline">Today's Status</span></p>
                 {% if today_status == 'present' %}
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-200">
-                        <span class="h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="inline-flex items-center gap-1 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-green-50 text-green-700 border border-green-200">
+                        <span class="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-green-500 animate-pulse"></span>
                         Present
                     </span>
                 {% elif today_status == 'absent' %}
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
-                        <span class="h-2 w-2 rounded-full bg-red-500 animate-pulse"></span>
+                    <span class="inline-flex items-center gap-1 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-red-50 text-red-700 border border-red-200">
+                        <span class="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-red-500 animate-pulse"></span>
                         Absent
                     </span>
                 {% elif today_status == 'late' %}
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-yellow-50 text-yellow-700 border border-yellow-200">
-                        <span class="h-2 w-2 rounded-full bg-yellow-500 animate-pulse"></span>
+                    <span class="inline-flex items-center gap-1 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-yellow-50 text-yellow-700 border border-yellow-200">
+                        <span class="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-yellow-500 animate-pulse"></span>
                         Late
                     </span>
                 {% else %}
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
-                        <span class="h-2 w-2 rounded-full bg-gray-400"></span>
-                        Not Marked
+                    <span class="inline-flex items-center gap-1 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
+                        <span class="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-gray-400"></span>
+                        <span class="sm:hidden">N/A</span><span class="hidden sm:inline">Not Marked</span>
                     </span>
                 {% endif %}
             </div>

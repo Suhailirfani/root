@@ -1,0 +1,398 @@
+{% extends 'tuition/base.html' %}
+{% load static %}
+
+{% block title %}Fee Management - ROOT Tuition{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
+    <!-- Header -->
+    <div class="bg-white rounded-2xl px-5 py-3.5 shadow-sm border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-l-4 border-rose-500">
+        <div>
+            <h1 class="text-xl font-bold text-gray-900">Fee Management</h1>
+            <p class="text-xs sm:text-sm text-gray-500">Track total fees, paid amounts, and pending dues separated by centre.</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <a href="{% url 'admin_students' %}" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors">
+                Manage Students
+            </a>
+            <a href="{% url 'admin_dashboard' %}" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 transition-colors">
+                &larr; Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Summary Cards (4 in a row on mobile & desktop) -->
+    <div class="grid grid-cols-4 gap-2 sm:gap-3 md:gap-4">
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight">Students</p>
+                <p class="text-lg sm:text-2xl font-extrabold text-gray-900 mt-0.5" id="summary-students-count">{{ total_students_count }}</p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Total</span><span class="hidden sm:inline">Total Fee</span></p>
+                <p class="text-sm sm:text-2xl font-extrabold text-gray-900 mt-0.5 truncate">&#8377;<span class="sm:hidden" id="summary-total-fixed-mob">{{ grand_total_fixed|floatformat:0 }}</span><span class="hidden sm:inline" id="summary-total-fixed">{{ grand_total_fixed|floatformat:2 }}</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Paid</span><span class="hidden sm:inline">Total Paid</span></p>
+                <p class="text-sm sm:text-2xl font-extrabold text-green-600 mt-0.5 truncate">&#8377;<span class="sm:hidden" id="summary-total-paid-mob">{{ grand_total_paid|floatformat:0 }}</span><span class="hidden sm:inline" id="summary-total-paid">{{ grand_total_paid|floatformat:2 }}</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Pending</span><span class="hidden sm:inline">Pending Fee</span></p>
+                <p class="text-sm sm:text-2xl font-extrabold {% if grand_total_pending > 0 %}text-red-600{% else %}text-emerald-600{% endif %} mt-0.5 truncate" id="summary-total-pending-wrap">&#8377;<span class="sm:hidden" id="summary-total-pending-mob">{{ grand_total_pending|floatformat:0 }}</span><span class="hidden sm:inline" id="summary-total-pending">{{ grand_total_pending|floatformat:2 }}</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl {% if grand_total_pending > 0 %}bg-red-50 text-red-600{% else %}bg-emerald-50 text-emerald-600{% endif %} flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+        <form method="GET" action="{% url 'admin_fees' %}" id="fee-filter-form" class="grid grid-cols-2 sm:grid-cols-{% if not active_centre %}6{% else %}5{% endif %} gap-3 items-end">
+            <div class="col-span-2 sm:col-span-1">
+                <label for="fee-search-input" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Instant Search</label>
+                <div class="relative">
+                    <input type="text" id="fee-search-input" name="q" value="{{ search_query }}" placeholder="Type name, ID, or class..." autocomplete="off" class="w-full rounded-xl border border-gray-300 text-sm pl-3 pr-8 py-2 focus:border-rose-500 focus:ring-rose-500">
+                    <button type="button" id="fee-search-clear" class="{% if not search_query %}hidden{% endif %} absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-sm font-bold px-1 cursor-pointer" title="Clear search">&times;</button>
+                </div>
+            </div>
+            {% if not active_centre %}
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Centre</label>
+                <select name="centre_id" onchange="this.form.submit()" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="">All Centres</option>
+                    {% for c in centres_list %}
+                        <option value="{{ c.id }}" {% if selected_centre_id == c.id|stringformat:"s" %}selected{% endif %}>
+                            {{ c.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Class</label>
+                <select name="class_id" onchange="this.form.submit()" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="">All Classes</option>
+                    {% for cls in classes %}
+                        <option value="{{ cls.id }}" {% if selected_class_id == cls.id|stringformat:"s" %}selected{% endif %}>
+                            {{ cls.name }}{% if not active_centre and not selected_centre_id and cls.centre %} ({{ cls.centre.code }}){% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Month</label>
+                <select name="month" onchange="this.form.submit()" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="all" {% if selected_month == 'all' %}selected{% endif %}>All Months</option>
+                    {% for m_num, m_name in months %}
+                        <option value="{{ m_num }}" {% if selected_month == m_num %}selected{% endif %}>{{ m_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Year</label>
+                <select name="year" onchange="this.form.submit()" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="all" {% if selected_year == 'all' %}selected{% endif %}>All Years</option>
+                    {% for y in years %}
+                        <option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Status</label>
+                <select name="status" onchange="this.form.submit()" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending Only</option>
+                    <option value="paid" {% if status_filter == 'paid' %}selected{% endif %}>Paid Only</option>
+                </select>
+            </div>
+        </form>
+        {% if selected_centre_id or selected_class_id or selected_month != 'all' or selected_year != 'all' or status_filter != 'all' or search_query %}
+        <div class="mt-3 flex justify-end">
+            <a href="{% url 'admin_fees' %}" class="text-xs font-semibold text-brand-600 hover:underline">Reset Filters</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Separate Fee Table per Centre -->
+    {% for group in centre_fee_groups %}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" data-centre-section>
+        <!-- Centre Header Banner -->
+        <div class="px-5 py-4 bg-gradient-to-r from-gray-50 to-white border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-bold text-gray-900">{{ group.centre_name }}</h2>
+                        {% if group.centre_code %}
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-indigo-50 text-indigo-700">{{ group.centre_code }}</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-gray-400"><span data-centre-count>{{ group.rows|length }}</span> student(s)</p>
+                </div>
+            </div>
+
+            <!-- Centre Quick Totals -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 font-semibold">
+                    Total: &#8377;<span data-centre-fixed>{{ group.total_fixed|floatformat:2 }}</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-green-50 text-green-700 font-bold">
+                    Paid: &#8377;<span data-centre-paid>{{ group.total_paid|floatformat:2 }}</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg {% if group.total_pending > 0 %}bg-red-50 text-red-700{% else %}bg-emerald-50 text-emerald-700{% endif %} font-bold">
+                    Pending: &#8377;<span data-centre-pending>{{ group.total_pending|floatformat:2 }}</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="overflow-x-auto hidden md:block">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Student</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Class</th>
+                        <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Fee</th>
+                        <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Paid</th>
+                        <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Pending Fee</th>
+                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-100">
+                    {% for row in group.rows %}
+                    <tr class="hover:bg-gray-50/70 transition-colors"
+                        data-fee-row
+                        data-search="{{ row.student.full_name|lower }} {{ row.student.student_id|lower }} {{ row.student.class_group.name|lower }}"
+                        data-fixed="{{ row.total_fixed }}"
+                        data-paid="{{ row.total_paid }}"
+                        data-pending="{{ row.pending_fee }}">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <p class="text-sm font-bold text-gray-900">{{ row.student.full_name }}</p>
+                            <p class="text-xs text-gray-400">{{ row.student.student_id }}</p>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                            {{ row.student.class_group.name }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-semibold text-gray-700">
+                            &#8377;{{ row.total_fixed|floatformat:2 }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-green-600">
+                            &#8377;{{ row.total_paid|floatformat:2 }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold {% if row.pending_fee > 0 %}text-red-600{% else %}text-emerald-600{% endif %}">
+                            &#8377;{{ row.pending_fee|floatformat:2 }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-center">
+                            {% if row.status == 'paid' %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">Paid</span>
+                            {% elif row.status == 'partial' %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Partial</span>
+                            {% elif row.status == 'pending' %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700">Pending</span>
+                            {% else %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500">Not Set</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <a href="{% url 'admin_student_fees' row.student.id %}" class="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors">
+                                Manage Fees
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="bg-gray-50 font-bold border-t border-gray-200">
+                    <tr>
+                        <td colspan="2" class="px-6 py-3.5 text-sm text-gray-900">{{ group.centre_name }} Subtotal</td>
+                        <td class="px-6 py-3.5 text-right text-sm text-gray-900">&#8377;<span data-centre-fixed-foot>{{ group.total_fixed|floatformat:2 }}</span></td>
+                        <td class="px-6 py-3.5 text-right text-sm text-green-700">&#8377;<span data-centre-paid-foot>{{ group.total_paid|floatformat:2 }}</span></td>
+                        <td class="px-6 py-3.5 text-right text-sm {% if group.total_pending > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">&#8377;<span data-centre-pending-foot>{{ group.total_pending|floatformat:2 }}</span></td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Mobile Card View -->
+        <div class="md:hidden divide-y divide-gray-100">
+            {% for row in group.rows %}
+            <div class="p-4 space-y-2.5"
+                data-fee-card
+                data-search="{{ row.student.full_name|lower }} {{ row.student.student_id|lower }} {{ row.student.class_group.name|lower }}">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-sm font-bold text-gray-900">{{ row.student.full_name }}</p>
+                        <p class="text-xs text-gray-500">{{ row.student.student_id }} &bull; {{ row.student.class_group.name }}</p>
+                    </div>
+                    {% if row.status == 'paid' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-green-100 text-green-700">Paid</span>
+                    {% elif row.status == 'partial' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">Partial</span>
+                    {% elif row.status == 'pending' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">Pending</span>
+                    {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500">Not Set</span>
+                    {% endif %}
+                </div>
+                <div class="grid grid-cols-3 gap-2 bg-gray-50 rounded-xl p-2.5 text-center">
+                    <div>
+                        <p class="text-[10px] uppercase font-bold text-gray-400">Total</p>
+                        <p class="text-xs font-bold text-gray-800">&#8377;{{ row.total_fixed|floatformat:0 }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] uppercase font-bold text-gray-400">Paid</p>
+                        <p class="text-xs font-bold text-green-600">&#8377;{{ row.total_paid|floatformat:0 }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] uppercase font-bold text-gray-400">Pending</p>
+                        <p class="text-xs font-bold {% if row.pending_fee > 0 %}text-red-600{% else %}text-emerald-600{% endif %}">&#8377;{{ row.pending_fee|floatformat:0 }}</p>
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <a href="{% url 'admin_student_fees' row.student.id %}" class="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100">
+                        Manage Fees &rarr;
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% empty %}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center text-sm text-gray-500">
+        No students match the current filter.
+    </div>
+    {% endfor %}
+
+    <div id="instant-search-empty" class="hidden bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center text-sm text-gray-500">
+        No students match your search.
+    </div>
+</div>
+
+<script>
+    (function () {
+        const searchInput = document.getElementById('fee-search-input');
+        const clearBtn = document.getElementById('fee-search-clear');
+        const sections = document.querySelectorAll('[data-centre-section]');
+        const emptyBox = document.getElementById('instant-search-empty');
+        if (!searchInput) return;
+
+        const sumStudents = document.getElementById('summary-students-count');
+        const sumFixed = document.getElementById('summary-total-fixed');
+        const sumFixedMob = document.getElementById('summary-total-fixed-mob');
+        const sumPaid = document.getElementById('summary-total-paid');
+        const sumPaidMob = document.getElementById('summary-total-paid-mob');
+        const sumPending = document.getElementById('summary-total-pending');
+        const sumPendingMob = document.getElementById('summary-total-pending-mob');
+
+        function applyInstantSearch() {
+            const q = searchInput.value.trim().toLowerCase();
+            if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+
+            let totalCount = 0;
+            let totalFixed = 0;
+            let totalPaid = 0;
+            let totalPending = 0;
+            let visibleSections = 0;
+
+            sections.forEach(section => {
+                const rows = section.querySelectorAll('[data-fee-row]');
+                const cards = section.querySelectorAll('[data-fee-card]');
+                let secCount = 0;
+                let secFixed = 0;
+                let secPaid = 0;
+                let secPending = 0;
+
+                rows.forEach((row, idx) => {
+                    const hay = row.dataset.search || '';
+                    const match = !q || hay.includes(q);
+                    row.classList.toggle('hidden', !match);
+                    if (cards[idx]) cards[idx].classList.toggle('hidden', !match);
+
+                    if (match) {
+                        secCount += 1;
+                        secFixed += parseFloat(row.dataset.fixed || '0') || 0;
+                        secPaid += parseFloat(row.dataset.paid || '0') || 0;
+                        secPending += parseFloat(row.dataset.pending || '0') || 0;
+                    }
+                });
+
+                section.classList.toggle('hidden', secCount === 0);
+                if (secCount > 0) visibleSections += 1;
+
+                const cCount = section.querySelector('[data-centre-count]');
+                const cFixed = section.querySelector('[data-centre-fixed]');
+                const cPaid = section.querySelector('[data-centre-paid]');
+                const cPending = section.querySelector('[data-centre-pending]');
+                const cFixedFoot = section.querySelector('[data-centre-fixed-foot]');
+                const cPaidFoot = section.querySelector('[data-centre-paid-foot]');
+                const cPendingFoot = section.querySelector('[data-centre-pending-foot]');
+
+                if (cCount) cCount.textContent = secCount;
+                if (cFixed) cFixed.textContent = secFixed.toFixed(2);
+                if (cPaid) cPaid.textContent = secPaid.toFixed(2);
+                if (cPending) cPending.textContent = secPending.toFixed(2);
+                if (cFixedFoot) cFixedFoot.textContent = secFixed.toFixed(2);
+                if (cPaidFoot) cPaidFoot.textContent = secPaid.toFixed(2);
+                if (cPendingFoot) cPendingFoot.textContent = secPending.toFixed(2);
+
+                totalCount += secCount;
+                totalFixed += secFixed;
+                totalPaid += secPaid;
+                totalPending += secPending;
+            });
+
+            if (sections.length > 0 && emptyBox) {
+                emptyBox.classList.toggle('hidden', visibleSections > 0);
+            }
+            if (sumStudents) sumStudents.textContent = totalCount;
+            if (sumFixed) sumFixed.textContent = totalFixed.toFixed(2);
+            if (sumFixedMob) sumFixedMob.textContent = Math.round(totalFixed);
+            if (sumPaid) sumPaid.textContent = totalPaid.toFixed(2);
+            if (sumPaidMob) sumPaidMob.textContent = Math.round(totalPaid);
+            if (sumPending) sumPending.textContent = totalPending.toFixed(2);
+            if (sumPendingMob) sumPendingMob.textContent = Math.round(totalPending);
+        }
+
+        searchInput.addEventListener('input', applyInstantSearch);
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                searchInput.value = '';
+                applyInstantSearch();
+                searchInput.focus();
+            });
+        }
+    })();
+</script>
+{% endblock %}

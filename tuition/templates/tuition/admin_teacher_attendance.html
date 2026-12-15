@@ -1,0 +1,478 @@
+{% extends 'tuition/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
+    <!-- Header -->
+    <div class="bg-white rounded-2xl px-5 py-3.5 shadow-sm border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-l-4 border-emerald-500">
+        <div>
+            <h1 class="text-xl font-bold text-gray-900">Teacher Attendance &amp; Salary</h1>
+            <p class="text-xs sm:text-sm text-gray-500">Review and approve teacher attendance logs and calculate salary by approved hours.</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <a href="{% url 'admin_teachers' %}" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors">
+                Manage Teachers
+            </a>
+            <a href="{% url 'admin_dashboard' %}" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 transition-colors">
+                &larr; Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-4 gap-2 sm:gap-3 md:gap-4">
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Pending</span><span class="hidden sm:inline">Pending Approval</span></p>
+                <p class="text-lg sm:text-2xl font-extrabold text-amber-600 mt-0.5">{{ pending_count }}</p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Approved</span><span class="hidden sm:inline">Approved Sessions</span></p>
+                <p class="text-lg sm:text-2xl font-extrabold text-green-600 mt-0.5">{{ approved_count }}</p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Hours</span><span class="hidden sm:inline">Approved Hours</span></p>
+                <p class="text-lg sm:text-2xl font-extrabold text-indigo-600 mt-0.5">{{ grand_total_hours }}<span class="hidden sm:inline text-xs font-semibold text-gray-400"> hrs</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 sm:px-4 sm:py-3 shadow-sm border border-gray-100 flex flex-col-reverse sm:flex-row items-center sm:justify-between text-center sm:text-left gap-1.5">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-400 leading-tight"><span class="sm:hidden">Salary</span><span class="hidden sm:inline">Estimated Salary</span></p>
+                <p class="text-sm sm:text-2xl font-extrabold text-emerald-600 mt-0.5 truncate">&#8377;<span id="summary-grand-salary">{{ grand_total_salary|floatformat:2 }}</span></p>
+            </div>
+            <div class="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+        <form method="GET" action="{% url 'admin_teacher_attendance' %}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <input type="hidden" name="tab" value="{{ active_tab }}" id="filter-tab-input">
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Month</label>
+                <select name="month" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="all" {% if selected_month == 'all' %}selected{% endif %}>All Months</option>
+                    {% for m_num, m_name in months %}
+                        <option value="{{ m_num }}" {% if selected_month == m_num %}selected{% endif %}>{{ m_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Year</label>
+                <select name="year" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    {% for y in years %}
+                        <option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">Teacher</label>
+                <select name="teacher_id" class="w-full rounded-xl border border-gray-300 text-sm px-3 py-2 bg-white">
+                    <option value="">All Teachers</option>
+                    {% for t in teachers %}
+                        <option value="{{ t.id }}" {% if selected_teacher_id == t.id|stringformat:"s" %}selected{% endif %}>
+                            {{ t.first_name }} {{ t.last_name }} ({{ t.username }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <button type="submit" class="w-full py-2 px-4 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold transition-colors cursor-pointer">
+                    Apply Filter
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Tabs -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="border-b border-gray-100 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-2 sm:gap-4 -mb-px overflow-x-auto">
+                <button type="button" data-tab-btn="pending" class="tab-btn py-4 px-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer {% if active_tab == 'pending' %}border-amber-500 text-amber-600{% else %}border-transparent text-gray-500 hover:text-gray-800{% endif %}">
+                    Pending Approval
+                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-xs {% if pending_count > 0 %}bg-amber-100 text-amber-700{% else %}bg-gray-100 text-gray-500{% endif %}">{{ pending_count }}</span>
+                </button>
+                <button type="button" data-tab-btn="approved" class="tab-btn py-4 px-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer {% if active_tab == 'approved' %}border-green-500 text-green-600{% else %}border-transparent text-gray-500 hover:text-gray-800{% endif %}">
+                    Approved List
+                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">{{ approved_count }}</span>
+                </button>
+                <button type="button" data-tab-btn="salary" class="tab-btn py-4 px-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer {% if active_tab == 'salary' %}border-emerald-600 text-emerald-700{% else %}border-transparent text-gray-500 hover:text-gray-800{% endif %}">
+                    Salary Calculator
+                </button>
+            </div>
+
+            {% if pending_count > 0 %}
+            <form method="POST" action="{% url 'admin_approve_all_teacher_attendance' %}" onsubmit="return confirm('Approve all {{ pending_count }} pending attendance record(s)?');" class="py-2">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-green-600 hover:bg-green-700 shadow-sm transition-colors cursor-pointer">
+                    Approve All Pending ({{ pending_count }})
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- TAB 1: PENDING APPROVAL LIST -->
+        <div id="tab-pending" class="tab-panel {% if active_tab != 'pending' %}hidden{% endif %}">
+            <!-- Desktop Table -->
+            <div class="overflow-x-auto hidden md:block">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-amber-50/50">
+                        <tr>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Teacher</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Centre</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Date &amp; Time</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Hours</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Subject &amp; Portion</th>
+                            <th class="px-5 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for att in pending_list %}
+                        <tr class="hover:bg-amber-50/20">
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-bold text-gray-900">{{ att.teacher.first_name }} {{ att.teacher.last_name }}</p>
+                                <p class="text-xs text-gray-400">@{{ att.teacher.username }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap text-xs">
+                                {% if att.centre %}
+                                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">{{ att.centre.name }}</span>
+                                {% else %}
+                                    <span class="text-gray-400">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-semibold text-gray-900">{{ att.date|date:"d M Y" }}</p>
+                                <p class="text-xs text-gray-500">{{ att.time_in|time:"h:i A" }} &ndash; {{ att.time_out|time:"h:i A" }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-bold text-indigo-700">{{ att.duration_hours }} hrs</p>
+                                <p class="text-xs text-gray-400">{{ att.duration_display }}</p>
+                            </td>
+                            <td class="px-5 py-4">
+                                <p class="text-sm font-semibold text-gray-800">{{ att.subject_display }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5 max-w-xs whitespace-pre-line">{{ att.portion }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap text-right">
+                                <div class="inline-flex items-center gap-2">
+                                    <form method="POST" action="{% url 'admin_approve_teacher_attendance' att.id %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-green-600 hover:bg-green-700 transition-colors cursor-pointer">
+                                            Approve
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{% url 'admin_reject_teacher_attendance' att.id %}" onsubmit="const r = prompt('Optional reason for rejection:'); if (r === null) return false; this.querySelector('input[name=admin_remarks]').value = r;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <input type="hidden" name="admin_remarks" value="">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer">
+                                            Reject
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-10 text-center text-sm text-gray-500">No pending teacher attendance approvals.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div class="md:hidden divide-y divide-gray-100">
+                {% for att in pending_list %}
+                <div class="p-4 space-y-2.5">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-sm font-bold text-gray-900">{{ att.teacher.first_name }} {{ att.teacher.last_name }} <span class="text-xs font-normal text-gray-400">(@{{ att.teacher.username }})</span></p>
+                            <p class="text-xs text-gray-500">{{ att.date|date:"d M Y" }} &bull; {{ att.time_in|time:"h:i A" }} &ndash; {{ att.time_out|time:"h:i A" }}</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-xs font-bold">{{ att.duration_hours }} hrs</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        {% if att.centre %}<span class="px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold">{{ att.centre.name }}</span>{% endif %}
+                        <span class="font-semibold text-gray-800">{{ att.subject_display }}</span>
+                    </div>
+                    <p class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg whitespace-pre-line">{{ att.portion }}</p>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <form method="POST" action="{% url 'admin_approve_teacher_attendance' att.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-green-600 hover:bg-green-700 cursor-pointer">Approve</button>
+                        </form>
+                        <form method="POST" action="{% url 'admin_reject_teacher_attendance' att.id %}" onsubmit="const r = prompt('Optional reason for rejection:'); if (r === null) return false; this.querySelector('input[name=admin_remarks]').value = r;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <input type="hidden" name="admin_remarks" value="">
+                            <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 cursor-pointer">Reject</button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-8 text-center text-sm text-gray-500">No pending teacher attendance approvals.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- TAB 2: APPROVED ATTENDANCE LIST -->
+        <div id="tab-approved" class="tab-panel {% if active_tab != 'approved' %}hidden{% endif %}">
+            <!-- Desktop Table -->
+            <div class="overflow-x-auto hidden md:block">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-green-50/50">
+                        <tr>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Teacher</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Centre</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Date &amp; Time</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Hours</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Subject &amp; Portion</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Approved By</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for att in approved_list %}
+                        <tr class="hover:bg-gray-50/60">
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-bold text-gray-900">{{ att.teacher.first_name }} {{ att.teacher.last_name }}</p>
+                                <p class="text-xs text-gray-400">@{{ att.teacher.username }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap text-xs">
+                                {% if att.centre %}
+                                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">{{ att.centre.name }}</span>
+                                {% else %}
+                                    <span class="text-gray-400">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-semibold text-gray-900">{{ att.date|date:"d M Y" }}</p>
+                                <p class="text-xs text-gray-500">{{ att.time_in|time:"h:i A" }} &ndash; {{ att.time_out|time:"h:i A" }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                <p class="text-sm font-bold text-green-700">{{ att.duration_hours }} hrs</p>
+                                <p class="text-xs text-gray-400">{{ att.duration_display }}</p>
+                            </td>
+                            <td class="px-5 py-4">
+                                <p class="text-sm font-semibold text-gray-800">{{ att.subject_display }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5 max-w-xs whitespace-pre-line">{{ att.portion }}</p>
+                            </td>
+                            <td class="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
+                                {% if att.approved_by %}
+                                    <p class="font-semibold text-gray-700">{{ att.approved_by.username }}</p>
+                                {% endif %}
+                                {% if att.approved_at %}
+                                    <p>{{ att.approved_at|date:"d M Y, h:i A" }}</p>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-10 text-center text-sm text-gray-500">No approved attendance records found for the selected filter.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div class="md:hidden divide-y divide-gray-100">
+                {% for att in approved_list %}
+                <div class="p-4 space-y-2">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-sm font-bold text-gray-900">{{ att.teacher.first_name }} {{ att.teacher.last_name }}</p>
+                            <p class="text-xs text-gray-500">{{ att.date|date:"d M Y" }} &bull; {{ att.time_in|time:"h:i A" }} &ndash; {{ att.time_out|time:"h:i A" }}</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-green-100 text-green-700 text-xs font-bold">{{ att.duration_hours }} hrs</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        {% if att.centre %}<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">{{ att.centre.name }}</span>{% endif %}
+                        <span class="font-semibold text-gray-800">{{ att.subject_display }}</span>
+                    </div>
+                    <p class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg whitespace-pre-line">{{ att.portion }}</p>
+                    {% if att.approved_by %}
+                        <p class="text-[11px] text-gray-400">Approved by {{ att.approved_by.username }} on {{ att.approved_at|date:"d M Y" }}</p>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="p-8 text-center text-sm text-gray-500">No approved attendance records found for the selected filter.</div>
+                {% endfor %}
+            </div>
+
+            {% if rejected_list %}
+            <div class="border-t border-gray-200 p-5 bg-red-50/30">
+                <h3 class="text-sm font-bold text-red-700 mb-3">Rejected Entries ({{ rejected_list|length }})</h3>
+                <div class="space-y-2">
+                    {% for att in rejected_list %}
+                    <div class="bg-white rounded-xl p-3 border border-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div>
+                            <span class="font-bold text-gray-900">{{ att.teacher.first_name }} {{ att.teacher.last_name }}</span>
+                            &bull; {{ att.date|date:"d M Y" }} ({{ att.time_in|time:"h:i A" }} - {{ att.time_out|time:"h:i A" }})
+                            &bull; {{ att.subject_display }}
+                            {% if att.admin_remarks %}<span class="text-red-600 italic ml-1">&mdash; {{ att.admin_remarks }}</span>{% endif %}
+                        </div>
+                        <form method="POST" action="{% url 'admin_approve_teacher_attendance' att.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-green-50 text-green-700 font-bold hover:bg-green-100 cursor-pointer">Approve Instead</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- TAB 3: SALARY CALCULATOR -->
+        <div id="tab-salary" class="tab-panel {% if active_tab != 'salary' %}hidden{% endif %}">
+            <div class="p-5 bg-emerald-50/40 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-bold text-gray-900">Hourly Salary Calculation</h2>
+                    <p class="text-xs text-gray-600">Calculated strictly from <strong>Approved</strong> attendance hours in the selected period. Adjust any hourly rate for live preview, or click <strong>Save Rate</strong> to store it on the teacher's profile.</p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Teacher</th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Approved Sessions</th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Approved Hours</th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Hourly Rate (&#8377;/hr)</th>
+                            <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Calculated Salary</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-100">
+                        {% for row in salary_rows %}
+                        <tr class="hover:bg-gray-50/60 salary-row" data-hours="{{ row.total_hours }}">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <p class="text-sm font-bold text-gray-900">{{ row.teacher.first_name }} {{ row.teacher.last_name }}</p>
+                                <p class="text-xs text-gray-400">@{{ row.teacher.username }}</p>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-semibold text-gray-700">
+                                {{ row.sessions }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                                <span class="text-sm font-bold text-indigo-700">{{ row.total_hours }} hrs</span>
+                                <span class="block text-xs text-gray-400">{{ row.hours_display }}</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <form method="POST" action="{% url 'admin_update_teacher_rate' row.teacher.id %}" class="flex items-center gap-2">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.path }}?month={{ selected_month }}&year={{ selected_year }}&teacher_id={{ selected_teacher_id }}&tab=salary">
+                                    <input type="number" step="0.01" min="0" name="hourly_rate" value="{{ row.hourly_rate|floatformat:2 }}" class="rate-input w-28 rounded-lg border border-gray-300 text-sm px-2.5 py-1.5 focus:border-emerald-500 focus:ring-emerald-500">
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer">
+                                        Save Rate
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right">
+                                <span class="text-base font-extrabold text-emerald-700">&#8377;<span class="row-salary">{{ row.salary|floatformat:2 }}</span></span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="px-6 py-10 text-center text-sm text-gray-500">No teachers found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if salary_rows %}
+                    <tfoot class="bg-gray-50 font-bold">
+                        <tr>
+                            <td class="px-6 py-4 text-sm text-gray-900">Grand Total</td>
+                            <td class="px-6 py-4 text-center text-sm text-gray-700">{{ approved_count }}</td>
+                            <td class="px-6 py-4 text-center text-sm text-indigo-700">{{ grand_total_hours }} hrs ({{ grand_total_hours_display }})</td>
+                            <td class="px-6 py-4"></td>
+                            <td class="px-6 py-4 text-right text-lg font-extrabold text-emerald-700">&#8377;<span id="table-grand-salary">{{ grand_total_salary|floatformat:2 }}</span></td>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        // Tab switching
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabPanels = document.querySelectorAll('.tab-panel');
+        const filterTabInput = document.getElementById('filter-tab-input');
+
+        const activeStyles = {
+            pending: ['border-amber-500', 'text-amber-600'],
+            approved: ['border-green-500', 'text-green-600'],
+            salary: ['border-emerald-600', 'text-emerald-700'],
+        };
+
+        function activateTab(tabName) {
+            tabPanels.forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + tabName));
+            tabBtns.forEach(btn => {
+                const name = btn.dataset.tabBtn;
+                btn.classList.remove('border-amber-500', 'text-amber-600', 'border-green-500', 'text-green-600', 'border-emerald-600', 'text-emerald-700', 'border-transparent', 'text-gray-500');
+                if (name === tabName) {
+                    btn.classList.add(...activeStyles[name]);
+                } else {
+                    btn.classList.add('border-transparent', 'text-gray-500');
+                }
+            });
+            if (filterTabInput) filterTabInput.value = tabName;
+        }
+
+        tabBtns.forEach(btn => btn.addEventListener('click', () => activateTab(btn.dataset.tabBtn)));
+
+        // Live salary calculation when hourly rate input changes
+        const rows = document.querySelectorAll('.salary-row');
+        const tableGrand = document.getElementById('table-grand-salary');
+        const summaryGrand = document.getElementById('summary-grand-salary');
+
+        function recalcSalaries() {
+            let grandTotal = 0;
+            rows.forEach(row => {
+                const hours = parseFloat(row.dataset.hours || '0') || 0;
+                const rateInput = row.querySelector('.rate-input');
+                const rate = Math.max(0, parseFloat(rateInput ? rateInput.value : '0') || 0);
+                const salary = hours * rate;
+                grandTotal += salary;
+                const salaryEl = row.querySelector('.row-salary');
+                if (salaryEl) salaryEl.textContent = salary.toFixed(2);
+            });
+            if (tableGrand) tableGrand.textContent = grandTotal.toFixed(2);
+            if (summaryGrand) summaryGrand.textContent = grandTotal.toFixed(2);
+        }
+
+        rows.forEach(row => {
+            const rateInput = row.querySelector('.rate-input');
+            if (rateInput) rateInput.addEventListener('input', recalcSalaries);
+        });
+    })();
+</script>
+{% endblock %}

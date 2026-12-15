@@ -8,9 +8,14 @@
             <h1 class="text-2xl font-bold text-gray-900">Manage Teachers</h1>
             <p class="text-gray-500">Onboard new teachers</p>
         </div>
-        <a href="{% url 'admin_dashboard' %}" class="text-sm font-medium text-brand-600 hover:text-brand-500">
-            Back to Dashboard
-        </a>
+        <div class="flex items-center gap-3">
+            <a href="{% url 'admin_teacher_attendance' %}?tab=salary" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
+                Attendance &amp; Salary
+            </a>
+            <a href="{% url 'admin_dashboard' %}" class="text-sm font-medium text-brand-600 hover:text-brand-500">
+                Back to Dashboard
+            </a>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -18,7 +23,7 @@
             <!-- Add Teacher Form -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                 <h2 class="text-lg font-bold text-gray-900 mb-4">Add Teacher</h2>
-                <form method="POST" action="{% url 'admin_teachers' %}" class="space-y-4">
+                <form method="POST" action="{% url 'admin_teachers' %}" class="space-y-4" id="add-teacher-form">
                     {% csrf_token %}
                     <div>
                         <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Username</label>
@@ -42,17 +47,60 @@
                         <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
                         <input type="password" id="password" name="password" required class="block w-full rounded-lg border-gray-300 shadow-sm text-base sm:text-sm px-3 py-3 md:py-2">
                     </div>
-                    
-                    {% if not active_centre %}
                     <div>
-                        <label for="centre_id" class="block text-sm font-medium text-gray-700 mb-1">Centre</label>
-                        <select id="centre_id" name="centre_id" required class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-base sm:text-sm px-3 py-3 md:py-2">
+                        <label for="hourly_rate" class="block text-sm font-medium text-gray-700 mb-1">Salary per Hour (&#8377; / hr)</label>
+                        <input type="number" step="0.01" min="0" id="hourly_rate" name="hourly_rate" placeholder="e.g. 500" class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-base sm:text-sm px-3 py-3 md:py-2">
+                        <p class="mt-1 text-xs text-gray-400">Used to calculate salary: Approved Hours &times; Hourly Salary.</p>
+                    </div>
+                    
+                    {% if can_select_multiple_centres %}
+                    <div>
+                        <input type="hidden" name="centres_submitted" value="1">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-sm font-medium text-gray-700">Centres</label>
+                            <span class="text-xs text-gray-400">Select one or more</span>
+                        </div>
+                        <div class="rounded-xl border border-gray-200 divide-y divide-gray-100 max-h-48 overflow-y-auto bg-gray-50/40" data-centre-group>
                             {% for c in all_centres %}
-                                <option value="{{ c.id }}">{{ c.name }}</option>
+                            <label class="flex items-center justify-between px-3 py-2.5 cursor-pointer hover:bg-brand-50/50 transition-colors">
+                                <span class="flex items-center gap-2.5 text-sm text-gray-800 font-medium">
+                                    <input type="checkbox" name="centre_ids" value="{{ c.id }}"
+                                        {% if active_centre and active_centre.id == c.id %}checked{% endif %}
+                                        class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                                    <span>{{ c.name }}</span>
+                                </span>
+                                <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{{ c.code }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="px-3 py-2.5 text-xs text-gray-500">No centres available.</div>
                             {% endfor %}
-                        </select>
+                        </div>
+                        <p class="hidden mt-1 text-xs text-red-600 font-medium" data-centre-error>Please select at least one centre.</p>
                     </div>
                     {% endif %}
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-sm font-medium text-gray-700">Subjects</label>
+                            <span class="text-xs text-gray-400">Select multiple (optional)</span>
+                        </div>
+                        <div class="rounded-xl border border-gray-200 divide-y divide-gray-100 max-h-48 overflow-y-auto bg-gray-50/40" id="add-teacher-subjects-list">
+                            {% for s in all_subjects %}
+                            <label class="subject-option flex items-center justify-between px-3 py-2.5 cursor-pointer hover:bg-brand-50/50 transition-colors"
+                                data-centre-id="{{ s.class_group.centre_id|default:'' }}">
+                                <span class="flex items-center gap-2.5 text-sm text-gray-800 font-medium">
+                                    <input type="checkbox" name="subject_ids" value="{{ s.id }}" class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                                    <span>{{ s.name }} <span class="text-xs font-normal text-gray-500">({{ s.class_group.name }})</span></span>
+                                </span>
+                                {% if s.class_group.centre %}
+                                <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">{{ s.class_group.centre.code }}</span>
+                                {% endif %}
+                            </label>
+                            {% empty %}
+                            <div class="px-3 py-2.5 text-xs text-gray-500">No subjects available yet.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
 
                     <button type="submit" class="w-full flex justify-center py-3 md:py-2 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 cursor-pointer">
                         Add Teacher
@@ -64,7 +112,7 @@
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                 <h2 class="text-lg font-bold text-gray-900 mb-4">Bulk Upload via CSV</h2>
                 <div class="bg-blue-50 text-blue-700 p-3 rounded-lg text-xs mb-4">
-                    <strong>Format:</strong> username, email, first_name, last_name, password<br>
+                    <strong>Format:</strong> username, email, first_name, last_name, password, hourly_rate (optional)<br>
                     <em>Note: Teachers will be uploaded to {% if active_centre %}{{ active_centre.name }}{% else %}the default centre{% endif %}.</em>
                 </div>
                 <form method="POST" action="{% url 'admin_bulk_teachers' %}" enctype="multipart/form-data" class="space-y-4">
@@ -89,9 +137,8 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Username</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                        {% if not active_centre %}
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Centre</th>
-                        {% endif %}
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Salary / Hr</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Centres &amp; Subjects</th>
                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                     </tr>
                 </thead>
@@ -101,13 +148,31 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ t.username }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ t.first_name }} {{ t.last_name }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ t.email }}</td>
-                        {% if not active_centre %}
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <span class="px-2 py-0.5 rounded text-xs bg-indigo-50 text-indigo-700 font-medium">
-                                {{ t.profile.centre.name }}
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            <span class="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-semibold">
+                                &#8377;{{ t.profile.hourly_rate|floatformat:2 }}/hr
                             </span>
                         </td>
-                        {% endif %}
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            <div class="flex flex-wrap gap-1.5">
+                                {% for c in t.profile.get_centres %}
+                                <span class="px-2 py-0.5 rounded text-xs bg-indigo-50 text-indigo-700 font-medium">
+                                    {{ c.name }}
+                                </span>
+                                {% empty %}
+                                <span class="text-xs text-gray-400 italic">No centre</span>
+                                {% endfor %}
+                            </div>
+                            {% if t.assigned_subjects.all %}
+                            <div class="flex flex-wrap gap-1 mt-1.5">
+                                {% for s in t.assigned_subjects.all %}
+                                <span class="px-2 py-0.5 rounded text-[11px] bg-purple-50 text-purple-700 font-medium">
+                                    {{ s.name }} ({{ s.class_group.name }})
+                                </span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                             <a href="{% url 'admin_edit_teacher' t.id %}" class="text-brand-600 hover:text-brand-900 mr-3">Edit</a>
                             <form method="POST" action="{% url 'admin_delete_teacher' t.id %}" class="inline" onsubmit="return confirm('Are you sure you want to delete this teacher?');">
@@ -118,7 +183,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="{% if not active_centre %}4{% else %}3{% endif %}" class="px-6 py-4 text-center text-sm text-gray-500">No teachers found.</td>
+                        <td colspan="6" class="px-6 py-4 text-center text-sm text-gray-500">No teachers found.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -131,11 +196,23 @@
                     <div>
                         <p class="text-sm font-bold text-gray-900">{{ t.first_name }} {{ t.last_name }}</p>
                         <p class="text-xs text-gray-500 mt-1">{{ t.username }} &bull; {{ t.email }}</p>
-                        {% if not active_centre %}
-                        <span class="inline-block mt-2 px-2 py-0.5 rounded text-[10px] bg-indigo-50 text-indigo-700 font-bold uppercase">
-                            {{ t.profile.centre.name }}
-                        </span>
-                        {% endif %}
+                        <div class="flex flex-wrap gap-1 mt-2">
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] bg-emerald-50 text-emerald-700 font-bold">
+                                &#8377;{{ t.profile.hourly_rate|floatformat:2 }}/hr
+                            </span>
+                            {% for c in t.profile.get_centres %}
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] bg-indigo-50 text-indigo-700 font-bold uppercase">
+                                {{ c.name }}
+                            </span>
+                            {% empty %}
+                            <span class="text-[10px] text-gray-400 italic">No centre</span>
+                            {% endfor %}
+                            {% for s in t.assigned_subjects.all %}
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] bg-purple-50 text-purple-700 font-bold">
+                                {{ s.name }}
+                            </span>
+                            {% endfor %}
+                        </div>
                     </div>
                     <div class="flex items-center gap-2">
                         <a href="{% url 'admin_edit_teacher' t.id %}" class="p-2 text-brand-600 hover:bg-brand-50 rounded-lg transition-colors">
@@ -167,4 +244,42 @@
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 </style>
+
+<script>
+    (function () {
+        const form = document.getElementById('add-teacher-form');
+        if (!form) return;
+        const group = form.querySelector('[data-centre-group]');
+        const errorEl = form.querySelector('[data-centre-error]');
+        if (!group) return;
+        const checkboxes = group.querySelectorAll('input[name="centre_ids"]');
+        if (!checkboxes.length) return;
+
+        form.addEventListener('submit', function (e) {
+            const anyChecked = Array.from(checkboxes).some(cb => cb.checked);
+            if (!anyChecked) {
+                e.preventDefault();
+                if (errorEl) errorEl.classList.remove('hidden');
+            }
+        });
+        checkboxes.forEach(cb => cb.addEventListener('change', function () {
+            if (errorEl) errorEl.classList.add('hidden');
+            filterSubjectsBySelectedCentres();
+        }));
+
+        function filterSubjectsBySelectedCentres() {
+            const subjectLabels = form.querySelectorAll('#add-teacher-subjects-list .subject-option');
+            if (!subjectLabels.length) return;
+            const selectedCentreIds = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+            subjectLabels.forEach(label => {
+                const subCentre = label.dataset.centreId || '';
+                const subCb = label.querySelector('input[type="checkbox"]');
+                const visible = selectedCentreIds.length === 0 || !subCentre || selectedCentreIds.includes(subCentre);
+                label.classList.toggle('hidden', !visible);
+                if (!visible && subCb) subCb.checked = false;
+            });
+        }
+        filterSubjectsBySelectedCentres();
+    })();
+</script>
 {% endblock %}

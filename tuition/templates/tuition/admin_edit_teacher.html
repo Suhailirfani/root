@@ -23,7 +23,7 @@
                 </span>
             </div>
 
-            <form method="POST" class="space-y-6">
+            <form method="POST" class="space-y-6" id="edit-teacher-form">
                 {% csrf_token %}
                 
                 <div class="grid grid-cols-2 gap-4">
@@ -51,16 +51,63 @@
                         class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all">
                 </div>
 
-                {% if not active_centre %}
                 <div>
-                    <label for="centre_id" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Assigned Centre</label>
-                    <select name="centre_id" id="centre_id" class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all">
+                    <label for="hourly_rate" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Salary per Hour (&#8377; / hr)</label>
+                    <input type="number" step="0.01" min="0" name="hourly_rate" id="hourly_rate" value="{{ teacher.profile.hourly_rate|floatformat:2 }}"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all">
+                    <p class="mt-1.5 text-xs text-gray-400">Used to calculate salary as Approved Hours &times; Salary per Hour.</p>
+                </div>
+
+                {% if can_select_multiple_centres %}
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Assigned Centres</label>
+                        <span class="text-xs text-gray-400">Select one or more</span>
+                    </div>
+                    <div class="rounded-xl border border-gray-200 divide-y divide-gray-100 max-h-56 overflow-y-auto bg-gray-50/40" data-centre-group>
                         {% for c in all_centres %}
-                            <option value="{{ c.id }}" {% if teacher.profile.centre.id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                        <label class="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-brand-50/50 transition-colors">
+                            <span class="flex items-center gap-3 text-sm text-gray-800 font-medium">
+                                <input type="checkbox" name="centre_ids" value="{{ c.id }}"
+                                    {% if c.id in teacher_centre_ids %}checked{% endif %}
+                                    class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                                <span>{{ c.name }}</span>
+                            </span>
+                            <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{{ c.code }}</span>
+                        </label>
+                        {% empty %}
+                        <div class="px-4 py-3 text-xs text-gray-500">No centres available.</div>
                         {% endfor %}
-                    </select>
+                    </div>
+                    <p class="hidden mt-1.5 text-xs text-red-600 font-medium" data-centre-error>Please select at least one centre.</p>
                 </div>
                 {% endif %}
+
+                <div>
+                    <input type="hidden" name="subjects_submitted" value="1">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Assigned Subjects</label>
+                        <span class="text-xs text-gray-400">Select multiple (optional)</span>
+                    </div>
+                    <div class="rounded-xl border border-gray-200 divide-y divide-gray-100 max-h-56 overflow-y-auto bg-gray-50/40" id="edit-teacher-subjects-list">
+                        {% for s in all_subjects %}
+                        <label class="subject-option flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-brand-50/50 transition-colors"
+                            data-centre-id="{{ s.class_group.centre_id|default:'' }}">
+                            <span class="flex items-center gap-3 text-sm text-gray-800 font-medium">
+                                <input type="checkbox" name="subject_ids" value="{{ s.id }}"
+                                    {% if s.id in teacher_subject_ids %}checked{% endif %}
+                                    class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                                <span>{{ s.name }} <span class="text-xs font-normal text-gray-500">({{ s.class_group.name }})</span></span>
+                            </span>
+                            {% if s.class_group.centre %}
+                            <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-purple-50 text-purple-700">{{ s.class_group.centre.code }}</span>
+                            {% endif %}
+                        </label>
+                        {% empty %}
+                        <div class="px-4 py-3 text-xs text-gray-500">No subjects available yet.</div>
+                        {% endfor %}
+                    </div>
+                </div>
 
                 <div class="flex items-center justify-end gap-4 border-t border-gray-50 pt-6">
                     <a href="{% url 'admin_teachers' %}" class="px-5 py-3 border border-gray-200 text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-xl text-sm font-bold transition-all">
@@ -78,4 +125,41 @@
     </div>
 
 </div>
+
+<script>
+    (function () {
+        const form = document.getElementById('edit-teacher-form');
+        if (!form) return;
+        const group = form.querySelector('[data-centre-group]');
+        const errorEl = form.querySelector('[data-centre-error]');
+        if (!group) return;
+        const checkboxes = group.querySelectorAll('input[name="centre_ids"]');
+        if (!checkboxes.length) return;
+
+        form.addEventListener('submit', function (e) {
+            const anyChecked = Array.from(checkboxes).some(cb => cb.checked);
+            if (!anyChecked) {
+                e.preventDefault();
+                if (errorEl) errorEl.classList.remove('hidden');
+            }
+        });
+        checkboxes.forEach(cb => cb.addEventListener('change', function () {
+            if (errorEl) errorEl.classList.add('hidden');
+            filterSubjectsBySelectedCentres();
+        }));
+
+        function filterSubjectsBySelectedCentres() {
+            const subjectLabels = form.querySelectorAll('#edit-teacher-subjects-list .subject-option');
+            if (!subjectLabels.length) return;
+            const selectedCentreIds = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+            subjectLabels.forEach(label => {
+                const subCentre = label.dataset.centreId || '';
+                const subCb = label.querySelector('input[type="checkbox"]');
+                const visible = selectedCentreIds.length === 0 || !subCentre || selectedCentreIds.includes(subCentre) || (subCb && subCb.checked);
+                label.classList.toggle('hidden', !visible);
+            });
+        }
+        filterSubjectsBySelectedCentres();
+    })();
+</script>
 {% endblock %}

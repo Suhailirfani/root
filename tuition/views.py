@@ -1,11 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib import messages
-from django.db.models import Sum, F, Window
+from django.db.models import Sum, F, Window, Q
 from django.db.models.functions import Rank
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.utils import timezone
-from .models import Student, Attendance, Exam, MarkEntry, ClassGroup, UserProfile, Subject, Centre, HomeTask, WorkingDay, HomeTaskCompletion
+from .models import Student, Attendance, Exam, MarkEntry, ClassGroup, UserProfile, Subject, Centre, HomeTask, WorkingDay, HomeTaskCompletion, TeacherAttendance
 from django.contrib.auth.models import User
 import csv
 import random
@@ -15,7 +16,7 @@ import json
 from django.http import JsonResponse, HttpResponse
 from django.template.loader import get_template
 from io import BytesIO
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 try:
     from xhtml2pdf import pisa
 except ImportError:
@@ -236,7 +237,8 @@ def download_progress_card_pdf_view(request, student_id):
     # Permission checks similar to dashboard
     profile = getattr(request.user, 'profile', None)
     if profile and profile.role in ['teacher', 'admin']:
-        if profile.centre and student.class_group.centre != profile.centre:
+        assigned_centres = profile.get_centres()
+        if assigned_centres.exists() and not assigned_centres.filter(id=student.class_group.centre_id).exists():
             messages.error(request, "Access denied.")
             return redirect('landing_page')
     elif not (request.user.is_superuser or request.user.is_staff):
@@ -269,9 +271,10 @@ def teacher_student_dashboard_view(request, student_id):
         
     student = get_object_or_404(Student, id=student_id)
     
-    # Ensure a teacher can only view their own centre's students if restricted
-    if profile and profile.role == 'teacher' and profile.centre:
-        if student.class_group.centre != profile.centre:
+    # Ensure a teacher can only view their own centres' students if restricted
+    if profile and profile.role == 'teacher':
+        assigned_centres = profile.get_centres()
+        if assigned_centres.exists() and not assigned_centres.filter(id=student.class_group.centre_id).exists():
             messages.error(request, "Access denied. Student not in your centre.")
             return redirect('teacher_dashboard')
             
@@ -376,27 +379,32 @@ def admin_logout_view(request):
     logout(request)
     return redirect('landing_page')
 
+def get_teacher_class_or_404(request, class_id):
+    profile = getattr(request.user, 'profile', None)
+    if profile and profile.role == 'teacher':
+        assigned_centres = profile.get_centres()
+        if assigned_centres.exists():
+            return get_object_or_404(ClassGroup, id=class_id, centre__in=assigned_centres)
+    return get_object_or_404(ClassGroup, id=class_id)
+
 @login_required(login_url='teacher_login')
 def teacher_dashboard_view(request):
-    classes = ClassGroup.objects.all()
+    classes = ClassGroup.objects.all().select_related('centre', 'teacher')
     profile = getattr(request.user, 'profile', None)
     
     if profile and profile.role == 'teacher':
-        # Enforce that the teacher sees all classes in their designated centre
-        if profile.centre:
-            classes = ClassGroup.objects.filter(centre=profile.centre)
+        # Enforce that the teacher sees all classes in their designated centres
+        assigned_centres = profile.get_centres()
+        if assigned_centres.exists():
+            classes = ClassGroup.objects.filter(centre__in=assigned_centres).select_related('centre', 'teacher')
         else:
-            classes = ClassGroup.objects.filter(teacher=request.user)
+            classes = ClassGroup.objects.filter(teacher=request.user).select_related('centre', 'teacher')
             
     return render(request, 'tuition/teacher_dashboard.html', {'classes': classes})
 
 @login_required(login_url='teacher_login')
 def mark_attendance_view(request, class_id):
-    profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        class_group = get_object_or_404(ClassGroup, id=class_id, centre=profile.centre)
-    else:
-        class_group = get_object_or_404(ClassGroup, id=class_id)
+    class_group = get_teacher_class_or_404(request, class_id)
         
     students = class_group.students.all()
     
@@ -417,11 +425,7 @@ def mark_attendance_view(request, class_id):
 
 @login_required(login_url='teacher_login')
 def monthly_attendance_view(request, class_id):
-    profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        class_group = get_object_or_404(ClassGroup, id=class_id, centre=profile.centre)
-    else:
-        class_group = get_object_or_404(ClassGroup, id=class_id)
+    class_group = get_teacher_class_or_404(request, class_id)
         
     students = class_group.students.all()
     
@@ -487,11 +491,7 @@ def monthly_attendance_view(request, class_id):
 
 @login_required(login_url='teacher_login')
 def enter_marks_view(request, class_id):
-    profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        class_group = get_object_or_404(ClassGroup, id=class_id, centre=profile.centre)
-    else:
-        class_group = get_object_or_404(ClassGroup, id=class_id)
+    class_group = get_teacher_class_or_404(request, class_id)
         
     exams = class_group.exams.all()
     subjects = class_group.subjects.all()
@@ -570,11 +570,7 @@ def enter_marks_view(request, class_id):
 
 @login_required(login_url='teacher_login')
 def view_marks_view(request, class_id):
-    profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        class_group = get_object_or_404(ClassGroup, id=class_id, centre=profile.centre)
-    else:
-        class_group = get_object_or_404(ClassGroup, id=class_id)
+    class_group = get_teacher_class_or_404(request, class_id)
         
     exams = class_group.exams.all()
     subjects = class_group.subjects.all()
@@ -626,11 +622,7 @@ def view_marks_view(request, class_id):
 
 @login_required(login_url='teacher_login')
 def manage_tasks_view(request, class_id):
-    profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        class_group = get_object_or_404(ClassGroup, id=class_id, centre=profile.centre)
-    else:
-        class_group = get_object_or_404(ClassGroup, id=class_id)
+    class_group = get_teacher_class_or_404(request, class_id)
         
     subjects = class_group.subjects.all()
     tasks = class_group.tasks.all().order_by('-date', '-created_at')
@@ -679,8 +671,9 @@ def delete_task_view(request, task_id):
     class_id = task.class_group.id
     
     profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        if task.class_group.centre != profile.centre:
+    if profile and profile.role == 'teacher':
+        assigned_centres = profile.get_centres()
+        if assigned_centres.exists() and not assigned_centres.filter(id=task.class_group.centre_id).exists():
             messages.error(request, 'You do not have permission to delete this task.')
             return redirect('teacher_dashboard')
             
@@ -693,11 +686,7 @@ def delete_task_view(request, task_id):
 
 @login_required(login_url='teacher_login')
 def teacher_class_students_view(request, class_id):
-    profile = getattr(request.user, 'profile', None)
-    if profile and profile.role == 'teacher' and profile.centre:
-        class_group = get_object_or_404(ClassGroup, id=class_id, centre=profile.centre)
-    else:
-        class_group = get_object_or_404(ClassGroup, id=class_id)
+    class_group = get_teacher_class_or_404(request, class_id)
         
     students = class_group.students.filter(is_active=True).order_by('first_name')
     return render(request, 'tuition/teacher_class_students.html', {
@@ -709,6 +698,16 @@ def teacher_class_students_view(request, class_id):
 
 def is_admin(user):
     return user.is_superuser or user.is_staff or (hasattr(user, 'profile') and user.profile.role == 'admin')
+
+def is_branch_restricted_admin(request):
+    if request.user.is_authenticated and not request.user.is_superuser:
+        profile = getattr(request.user, 'profile', None)
+        if profile and profile.role == 'admin' and profile.centre:
+            return True
+    return False
+
+def filter_teachers_by_centre(qs, centre):
+    return qs.filter(Q(profile__centres=centre) | Q(profile__centre=centre)).distinct()
 
 def get_admin_centre(request):
     if request.user.is_authenticated and not request.user.is_superuser:
@@ -734,22 +733,26 @@ def admin_dashboard_view(request):
     
     today = timezone.now().date()
     attendance_qs = Attendance.objects.filter(date=today)
+    pending_teacher_att_qs = TeacherAttendance.objects.filter(status='pending')
     
     if active_centre:
         student_qs = student_qs.filter(class_group__centre=active_centre)
-        teacher_qs = teacher_qs.filter(profile__centre=active_centre)
+        teacher_qs = filter_teachers_by_centre(teacher_qs, active_centre)
         attendance_qs = attendance_qs.filter(student__class_group__centre=active_centre)
+        pending_teacher_att_qs = pending_teacher_att_qs.filter(centre=active_centre)
         
     total_students = student_qs.count()
     total_teachers = teacher_qs.count()
     total_present = attendance_qs.filter(status='present').count()
     total_absent = attendance_qs.filter(status='absent').count()
+    pending_teacher_attendance_count = pending_teacher_att_qs.count()
     
     context = {
         'total_students': total_students,
         'total_teachers': total_teachers,
         'total_present': total_present,
         'total_absent': total_absent,
+        'pending_teacher_attendance_count': pending_teacher_attendance_count,
     }
     return render(request, 'tuition/admin_dashboard.html', context)
 
@@ -760,6 +763,7 @@ def admin_classes_view(request):
     if request.method == 'POST':
         name = request.POST.get('name')
         centre_id = request.POST.get('centre_id')
+        teacher_id = request.POST.get('teacher_id')
         
         if active_centre:
             target_centre = active_centre
@@ -774,15 +778,26 @@ def admin_classes_view(request):
             elif ClassGroup.objects.filter(name=name, centre=target_centre).exists():
                 messages.error(request, 'A class with this name already exists in this centre.')
             else:
-                ClassGroup.objects.create(name=name, centre=target_centre)
+                teacher = None
+                if teacher_id:
+                    teacher = get_object_or_404(User, id=teacher_id, profile__role='teacher')
+                ClassGroup.objects.create(name=name, centre=target_centre, teacher=teacher)
                 messages.success(request, f'Class created successfully for {target_centre.name}.')
         return redirect('admin_classes')
         
     if active_centre:
-        classes = ClassGroup.objects.filter(centre=active_centre)
+        classes = ClassGroup.objects.filter(centre=active_centre).select_related('centre', 'teacher')
+        teachers = filter_teachers_by_centre(
+            User.objects.filter(profile__role='teacher'), active_centre
+        ).select_related('profile', 'profile__centre').prefetch_related('profile__centres')
     else:
-        classes = ClassGroup.objects.all()
-    return render(request, 'tuition/admin_classes.html', {'classes': classes, 'active_centre': active_centre})
+        classes = ClassGroup.objects.all().select_related('centre', 'teacher')
+        teachers = User.objects.filter(profile__role='teacher').select_related('profile', 'profile__centre').prefetch_related('profile__centres')
+    return render(request, 'tuition/admin_classes.html', {
+        'classes': classes,
+        'teachers': teachers,
+        'active_centre': active_centre,
+    })
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin)
@@ -829,7 +844,7 @@ def admin_edit_class_view(request, class_id):
             
     if active_centre:
         all_centres = [active_centre]
-        teachers = User.objects.filter(profile__role='teacher', profile__centre=active_centre)
+        teachers = filter_teachers_by_centre(User.objects.filter(profile__role='teacher'), active_centre)
     else:
         all_centres = Centre.objects.all()
         teachers = User.objects.filter(profile__role='teacher')
@@ -858,13 +873,71 @@ def admin_delete_class_view(request, class_id):
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin)
+def admin_all_subjects_view(request):
+    active_centre = get_admin_centre(request)
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        class_id = request.POST.get('class_id', '').strip()
+        teacher_ids = request.POST.getlist('teacher_ids') or ([request.POST.get('teacher_id')] if request.POST.get('teacher_id') else [])
+
+        if name and class_id:
+            class_group = get_object_or_404(ClassGroup, id=class_id)
+            if active_centre and class_group.centre != active_centre:
+                messages.error(request, 'You do not have permission to add a subject to this class.')
+                return redirect('admin_all_subjects')
+            if Subject.objects.filter(name=name, class_group=class_group).exists():
+                messages.error(request, f'Subject "{name}" already exists in {class_group.name}.')
+            else:
+                subject = Subject.objects.create(name=name, class_group=class_group)
+                if teacher_ids:
+                    assigned_teachers = User.objects.filter(id__in=teacher_ids, profile__role='teacher')
+                    subject.teachers.set(assigned_teachers)
+                messages.success(request, 'Subject added successfully.')
+        else:
+            messages.error(request, 'Subject Name and Class are required.')
+        return redirect('admin_all_subjects')
+
+    filter_class_id = request.GET.get('class_id', '').strip()
+    if active_centre:
+        classes = ClassGroup.objects.filter(centre=active_centre).select_related('centre').order_by('name')
+        subjects = Subject.objects.filter(class_group__centre=active_centre).select_related('class_group', 'class_group__centre').prefetch_related('teachers').order_by('class_group__name', 'name')
+        teachers = filter_teachers_by_centre(
+            User.objects.filter(profile__role='teacher'), active_centre
+        ).select_related('profile', 'profile__centre').prefetch_related('profile__centres').order_by('first_name', 'username')
+    else:
+        classes = ClassGroup.objects.all().select_related('centre').order_by('name')
+        subjects = Subject.objects.all().select_related('class_group', 'class_group__centre').prefetch_related('teachers').order_by('class_group__name', 'name')
+        teachers = User.objects.filter(profile__role='teacher').select_related('profile', 'profile__centre').prefetch_related('profile__centres').order_by('first_name', 'username')
+
+    if filter_class_id:
+        subjects = subjects.filter(class_group_id=filter_class_id)
+
+    return render(request, 'tuition/admin_all_subjects.html', {
+        'subjects': subjects,
+        'classes': classes,
+        'teachers': teachers,
+        'active_centre': active_centre,
+        'filter_class_id': filter_class_id,
+    })
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
 def admin_subjects_view(request, class_id):
     class_group = get_object_or_404(ClassGroup, id=class_id)
+    active_centre = get_admin_centre(request)
+    if active_centre and class_group.centre != active_centre:
+        messages.error(request, 'You do not have permission to manage subjects for this class.')
+        return redirect('admin_classes')
+
     if request.method == 'POST':
-        name = request.POST.get('name')
+        name = request.POST.get('name', '').strip()
+        teacher_ids = request.POST.getlist('teacher_ids') or ([request.POST.get('teacher_id')] if request.POST.get('teacher_id') else [])
         if name:
             try:
-                Subject.objects.create(name=name, class_group=class_group)
+                subject = Subject.objects.create(name=name, class_group=class_group)
+                if teacher_ids:
+                    assigned_teachers = User.objects.filter(id__in=teacher_ids, profile__role='teacher')
+                    subject.teachers.set(assigned_teachers)
                 messages.success(request, 'Subject added successfully.')
             except Exception as e:
                 messages.error(request, f'Failed to add subject: {e}')
@@ -872,27 +945,76 @@ def admin_subjects_view(request, class_id):
             messages.error(request, 'Please fill in all fields.')
         return redirect('admin_subjects', class_id=class_id)
         
-    subjects = class_group.subjects.all()
-    return render(request, 'tuition/admin_subjects.html', {'class_group': class_group, 'subjects': subjects})
+    subjects = class_group.subjects.all().prefetch_related('teachers')
+    if class_group.centre:
+        teachers = filter_teachers_by_centre(
+            User.objects.filter(profile__role='teacher'), class_group.centre
+        ).order_by('first_name', 'username')
+    else:
+        teachers = User.objects.filter(profile__role='teacher').order_by('first_name', 'username')
+    return render(request, 'tuition/admin_subjects.html', {
+        'class_group': class_group,
+        'subjects': subjects,
+        'teachers': teachers,
+    })
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin)
 def admin_edit_subject_view(request, subject_id):
     subject = get_object_or_404(Subject, id=subject_id)
+    active_centre = get_admin_centre(request)
+    if active_centre and subject.class_group.centre != active_centre:
+        messages.error(request, 'You do not have permission to edit this subject.')
+        return redirect('admin_all_subjects')
+
+    next_url = request.POST.get('next') or request.GET.get('next', '')
+
     if request.method == 'POST':
-        name = request.POST.get('name')
+        name = request.POST.get('name', '').strip()
+        class_id = request.POST.get('class_id', '').strip()
+        teacher_ids = request.POST.getlist('teacher_ids') or ([request.POST.get('teacher_id')] if request.POST.get('teacher_id') else [])
         if name:
             try:
+                target_class = subject.class_group
+                if class_id:
+                    candidate_class = get_object_or_404(ClassGroup, id=class_id)
+                    if active_centre and candidate_class.centre != active_centre:
+                        messages.error(request, 'Invalid class selected for your centre.')
+                        return redirect('admin_edit_subject', subject_id=subject.id)
+                    target_class = candidate_class
+
                 subject.name = name
+                subject.class_group = target_class
                 subject.save()
+                if request.POST.get('teachers_submitted') or teacher_ids:
+                    assigned_teachers = User.objects.filter(id__in=teacher_ids, profile__role='teacher')
+                    subject.teachers.set(assigned_teachers)
                 messages.success(request, 'Subject updated successfully.')
+                if next_url and next_url.startswith('/portal/'):
+                    return redirect(next_url)
                 return redirect('admin_subjects', class_id=subject.class_group.id)
             except Exception as e:
                 messages.error(request, f'Failed to update subject: {e}')
         else:
             messages.error(request, 'Please fill in all fields.')
             
-    return render(request, 'tuition/admin_edit_subject.html', {'subject': subject})
+    if active_centre:
+        classes = ClassGroup.objects.filter(centre=active_centre).select_related('centre').order_by('name')
+        teachers = filter_teachers_by_centre(
+            User.objects.filter(profile__role='teacher'), active_centre
+        ).select_related('profile', 'profile__centre').prefetch_related('profile__centres').order_by('first_name', 'username')
+    else:
+        classes = ClassGroup.objects.all().select_related('centre').order_by('name')
+        teachers = User.objects.filter(profile__role='teacher').select_related('profile', 'profile__centre').prefetch_related('profile__centres').order_by('first_name', 'username')
+
+    subject_teacher_ids = list(subject.teachers.values_list('id', flat=True))
+    return render(request, 'tuition/admin_edit_subject.html', {
+        'subject': subject,
+        'classes': classes,
+        'teachers': teachers,
+        'subject_teacher_ids': subject_teacher_ids,
+        'next_url': next_url,
+    })
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin, login_url='admin_login')
@@ -968,10 +1090,17 @@ def admin_working_days_view(request):
 @user_passes_test(is_admin)
 def admin_delete_subject_view(request, subject_id):
     subject = get_object_or_404(Subject, id=subject_id)
+    active_centre = get_admin_centre(request)
+    if active_centre and subject.class_group.centre != active_centre:
+        messages.error(request, 'You do not have permission to delete this subject.')
+        return redirect('admin_all_subjects')
     class_id = subject.class_group.id
+    next_url = request.POST.get('next', '')
     if request.method == 'POST':
         subject.delete()
         messages.success(request, 'Subject deleted successfully.')
+    if next_url and next_url.startswith('/portal/'):
+        return redirect(next_url)
     return redirect('admin_subjects', class_id=class_id)
 
 @login_required(login_url='admin_login')
@@ -1236,20 +1365,38 @@ def admin_delete_exam_view(request, exam_id):
 @user_passes_test(is_admin)
 def admin_teachers_view(request):
     active_centre = get_admin_centre(request)
+    branch_restricted = is_branch_restricted_admin(request)
     if request.method == 'POST':
-        username = request.POST.get('username')
-        email = request.POST.get('email')
-        first_name = request.POST.get('first_name')
-        last_name = request.POST.get('last_name')
+        username = request.POST.get('username', '').strip()
+        email = request.POST.get('email', '').strip()
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
         password = request.POST.get('password')
-        centre_id = request.POST.get('centre_id')
+        centre_ids = request.POST.getlist('centre_ids') or request.POST.getlist('centre_id')
+        subject_ids = request.POST.getlist('subject_ids')
+        hourly_rate_raw = request.POST.get('hourly_rate', '').strip()
+        try:
+            hourly_rate = Decimal(hourly_rate_raw) if hourly_rate_raw else Decimal('0.00')
+            if hourly_rate < 0:
+                hourly_rate = Decimal('0.00')
+        except InvalidOperation:
+            hourly_rate = Decimal('0.00')
         
-        if active_centre:
-            target_centre = active_centre
-        elif centre_id:
-            target_centre = get_object_or_404(Centre, id=centre_id)
+        if branch_restricted:
+            target_centres = [active_centre]
+        elif centre_ids:
+            target_centres = list(Centre.objects.filter(id__in=centre_ids))
+        elif request.POST.get('centres_submitted'):
+            target_centres = []
+        elif active_centre:
+            target_centres = [active_centre]
         else:
-            target_centre = Centre.objects.first()
+            first_centre = Centre.objects.first()
+            target_centres = [first_centre] if first_centre else []
+            
+        if not branch_restricted and Centre.objects.exists() and not target_centres:
+            messages.error(request, 'Please select at least one centre.')
+            return redirect('admin_teachers')
             
         if all([username, password]):
             if not User.objects.filter(username=username).exists():
@@ -1260,17 +1407,41 @@ def admin_teachers_view(request):
                     last_name=last_name,
                     password=password
                 )
-                UserProfile.objects.create(user=user, role='teacher', centre=target_centre)
+                profile = UserProfile.objects.create(
+                    user=user,
+                    role='teacher',
+                    centre=target_centres[0] if target_centres else None,
+                    hourly_rate=hourly_rate,
+                )
+                if target_centres:
+                    profile.centres.set(target_centres)
+                if subject_ids:
+                    assigned_subjects = Subject.objects.filter(id__in=subject_ids)
+                    user.assigned_subjects.set(assigned_subjects)
                 messages.success(request, 'Teacher added successfully.')
             else:
                 messages.error(request, 'Username already exists.')
         return redirect('admin_teachers')
         
+    teachers_qs = User.objects.filter(profile__role='teacher').select_related(
+        'profile', 'profile__centre'
+    ).prefetch_related('profile__centres', 'assigned_subjects', 'assigned_subjects__class_group')
     if active_centre:
-        teachers = User.objects.filter(profile__role='teacher', profile__centre=active_centre)
+        teachers = filter_teachers_by_centre(teachers_qs, active_centre)
     else:
-        teachers = User.objects.filter(profile__role='teacher')
-    return render(request, 'tuition/admin_teachers.html', {'teachers': teachers, 'active_centre': active_centre})
+        teachers = teachers_qs
+
+    if branch_restricted and active_centre:
+        all_subjects = Subject.objects.filter(class_group__centre=active_centre).select_related('class_group', 'class_group__centre').order_by('class_group__name', 'name')
+    else:
+        all_subjects = Subject.objects.all().select_related('class_group', 'class_group__centre').order_by('class_group__name', 'name')
+
+    return render(request, 'tuition/admin_teachers.html', {
+        'teachers': teachers,
+        'all_subjects': all_subjects,
+        'active_centre': active_centre,
+        'can_select_multiple_centres': not branch_restricted,
+    })
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin)
@@ -1293,6 +1464,14 @@ def admin_bulk_teachers_view(request):
             for row in reader:
                 if len(row) >= 5:
                     username, email, first_name, last_name, password = [item.strip() for item in row[:5]]
+                    hourly_rate = Decimal('0.00')
+                    if len(row) >= 6 and row[5].strip():
+                        try:
+                            parsed_rate = Decimal(row[5].strip())
+                            if parsed_rate >= 0:
+                                hourly_rate = parsed_rate
+                        except InvalidOperation:
+                            hourly_rate = Decimal('0.00')
                     if username and password and not User.objects.filter(username=username).exists():
                         user = User.objects.create_user(
                             username=username,
@@ -1301,7 +1480,11 @@ def admin_bulk_teachers_view(request):
                             last_name=last_name,
                             password=password
                         )
-                        UserProfile.objects.create(user=user, role='teacher', centre=target_centre)
+                        profile = UserProfile.objects.create(
+                            user=user, role='teacher', centre=target_centre, hourly_rate=hourly_rate
+                        )
+                        if target_centre:
+                            profile.centres.add(target_centre)
                         count += 1
             messages.success(request, f'Successfully imported {count} teachers to {target_centre.name if target_centre else "default branch"}.')
         except Exception as e:
@@ -1316,7 +1499,8 @@ def admin_edit_teacher_view(request, teacher_id):
     
     # Check permissions
     active_centre = get_admin_centre(request)
-    if active_centre and teacher.profile.centre != active_centre:
+    branch_restricted = is_branch_restricted_admin(request)
+    if active_centre and not teacher.profile.get_centres().filter(id=active_centre.id).exists():
         messages.error(request, 'You do not have permission to edit this teacher.')
         return redirect('admin_teachers')
         
@@ -1325,35 +1509,58 @@ def admin_edit_teacher_view(request, teacher_id):
         last_name = request.POST.get('last_name', '').strip()
         email = request.POST.get('email', '').strip()
         password = request.POST.get('password', '')
-        centre_id = request.POST.get('centre_id')
+        centre_ids = request.POST.getlist('centre_ids') or request.POST.getlist('centre_id')
+        subject_ids = request.POST.getlist('subject_ids')
+        hourly_rate_raw = request.POST.get('hourly_rate', '').strip()
         
         if first_name:
+            if not branch_restricted and Centre.objects.exists():
+                selected_centres = list(Centre.objects.filter(id__in=centre_ids))
+                if not selected_centres:
+                    messages.error(request, 'Please select at least one centre.')
+                    return redirect('admin_edit_teacher', teacher_id=teacher.id)
+                teacher.profile.centre = selected_centres[0]
+                teacher.profile.centres.set(selected_centres)
+            if hourly_rate_raw != '':
+                try:
+                    rate_val = Decimal(hourly_rate_raw)
+                    if rate_val >= 0:
+                        teacher.profile.hourly_rate = rate_val
+                except InvalidOperation:
+                    pass
+            teacher.profile.save()
+            
             teacher.first_name = first_name
             teacher.last_name = last_name
             teacher.email = email
             if password:
                 teacher.set_password(password)
             teacher.save()
-            
-            # Update centre if not active_centre locked
-            if not active_centre and centre_id:
-                try:
-                    c = Centre.objects.get(id=centre_id)
-                    teacher.profile.centre = c
-                    teacher.profile.save()
-                except Centre.DoesNotExist:
-                    pass
+
+            if request.POST.get('subjects_submitted') or subject_ids:
+                assigned_subjects = Subject.objects.filter(id__in=subject_ids)
+                teacher.assigned_subjects.set(assigned_subjects)
                     
             messages.success(request, 'Teacher updated successfully.')
             return redirect('admin_teachers')
         else:
             messages.error(request, 'First name is required.')
             
-    all_centres = Centre.objects.all()
+    all_centres = Centre.objects.all().order_by('name')
+    teacher_centre_ids = list(teacher.profile.get_centres().values_list('id', flat=True))
+    if branch_restricted and active_centre:
+        all_subjects = Subject.objects.filter(class_group__centre=active_centre).select_related('class_group', 'class_group__centre').order_by('class_group__name', 'name')
+    else:
+        all_subjects = Subject.objects.all().select_related('class_group', 'class_group__centre').order_by('class_group__name', 'name')
+    teacher_subject_ids = list(teacher.assigned_subjects.values_list('id', flat=True))
     return render(request, 'tuition/admin_edit_teacher.html', {
         'teacher': teacher,
         'all_centres': all_centres,
-        'active_centre': active_centre
+        'teacher_centre_ids': teacher_centre_ids,
+        'all_subjects': all_subjects,
+        'teacher_subject_ids': teacher_subject_ids,
+        'active_centre': active_centre,
+        'can_select_multiple_centres': not branch_restricted,
     })
 
 @login_required(login_url='admin_login')
@@ -1363,7 +1570,7 @@ def admin_delete_teacher_view(request, teacher_id):
     
     # Check permissions
     active_centre = get_admin_centre(request)
-    if active_centre and teacher.profile.centre != active_centre:
+    if active_centre and not teacher.profile.get_centres().filter(id=active_centre.id).exists():
         messages.error(request, 'You do not have permission to delete this teacher.')
         return redirect('admin_teachers')
         
@@ -1505,6 +1712,163 @@ def admin_delete_centre_view(request, centre_id):
 # --- Fee Management Views ---
 import calendar
 from .models import StudentFee, FeePayment
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_fees_view(request):
+    active_centre = get_admin_centre(request)
+    now = timezone.now()
+
+    centre_id = request.GET.get('centre_id', '').strip()
+    class_id = request.GET.get('class_id', '').strip()
+    month_param = request.GET.get('month', 'all').strip()
+    year_param = request.GET.get('year', 'all').strip()
+    status_filter = request.GET.get('status', 'all').strip()
+    search_query = request.GET.get('q', '').strip()
+
+    students_qs = Student.objects.filter(is_active=True).select_related('class_group', 'class_group__centre')
+    classes_qs = ClassGroup.objects.all().select_related('centre').order_by('name')
+    centres_qs = Centre.objects.all().order_by('name')
+
+    if active_centre:
+        students_qs = students_qs.filter(class_group__centre=active_centre)
+        classes_qs = classes_qs.filter(centre=active_centre)
+        centres_qs = centres_qs.filter(id=active_centre.id)
+    elif centre_id:
+        students_qs = students_qs.filter(class_group__centre_id=centre_id)
+        classes_qs = classes_qs.filter(centre_id=centre_id)
+
+    if class_id:
+        students_qs = students_qs.filter(class_group_id=class_id)
+
+    if search_query:
+        students_qs = students_qs.filter(
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(student_id__icontains=search_query)
+        )
+
+    students = list(students_qs.order_by('class_group__centre__name', 'class_group__name', 'first_name', 'last_name'))
+    student_ids = [s.id for s in students]
+
+    fees_qs = StudentFee.objects.filter(student_id__in=student_ids)
+    payments_qs = FeePayment.objects.filter(student_id__in=student_ids)
+
+    selected_month = 'all'
+    if month_param != 'all':
+        try:
+            m = int(month_param)
+            if 1 <= m <= 12:
+                selected_month = m
+                fees_qs = fees_qs.filter(month=m)
+                payments_qs = payments_qs.filter(month=m)
+        except ValueError:
+            pass
+
+    selected_year = 'all'
+    if year_param != 'all':
+        try:
+            y = int(year_param)
+            selected_year = y
+            fees_qs = fees_qs.filter(year=y)
+            payments_qs = payments_qs.filter(year=y)
+        except ValueError:
+            pass
+
+    fixed_by_student = {
+        row['student_id']: (row['total'] or Decimal('0.00'))
+        for row in fees_qs.values('student_id').annotate(total=Sum('amount'))
+    }
+    paid_by_student = {
+        row['student_id']: (row['total'] or Decimal('0.00'))
+        for row in payments_qs.values('student_id').annotate(total=Sum('amount_paid'))
+    }
+
+    student_fee_rows = []
+    centre_groups_map = {}
+    grand_total_fixed = Decimal('0.00')
+    grand_total_paid = Decimal('0.00')
+    grand_total_pending = Decimal('0.00')
+
+    for student in students:
+        total_fixed = fixed_by_student.get(student.id, Decimal('0.00'))
+        total_paid = paid_by_student.get(student.id, Decimal('0.00'))
+        pending_fee = total_fixed - total_paid
+        if pending_fee < 0:
+            pending_fee = Decimal('0.00')
+
+        if total_fixed == 0 and total_paid == 0:
+            fee_status = 'not_set'
+        elif pending_fee == 0:
+            fee_status = 'paid'
+        elif total_paid > 0:
+            fee_status = 'partial'
+        else:
+            fee_status = 'pending'
+
+        if status_filter == 'pending' and pending_fee <= 0:
+            continue
+        if status_filter == 'paid' and (fee_status != 'paid'):
+            continue
+
+        grand_total_fixed += total_fixed
+        grand_total_paid += total_paid
+        grand_total_pending += pending_fee
+
+        row_data = {
+            'student': student,
+            'total_fixed': total_fixed,
+            'total_paid': total_paid,
+            'pending_fee': pending_fee,
+            'status': fee_status,
+        }
+        student_fee_rows.append(row_data)
+
+        centre = student.class_group.centre
+        c_key = centre.id if centre else 0
+        if c_key not in centre_groups_map:
+            centre_groups_map[c_key] = {
+                'centre': centre,
+                'centre_name': centre.name if centre else 'Unassigned Centre',
+                'centre_code': centre.code if centre else '',
+                'rows': [],
+                'total_fixed': Decimal('0.00'),
+                'total_paid': Decimal('0.00'),
+                'total_pending': Decimal('0.00'),
+            }
+        grp = centre_groups_map[c_key]
+        grp['rows'].append(row_data)
+        grp['total_fixed'] += total_fixed
+        grp['total_paid'] += total_paid
+        grp['total_pending'] += pending_fee
+
+    centre_fee_groups = sorted(
+        centre_groups_map.values(),
+        key=lambda g: g['centre_name'].lower()
+    )
+
+    months = [(i, calendar.month_name[i]) for i in range(1, 13)]
+    years = list(range(now.year - 2, now.year + 2))
+
+    return render(request, 'tuition/admin_fees.html', {
+        'student_fee_rows': student_fee_rows,
+        'centre_fee_groups': centre_fee_groups,
+        'centres_list': centres_qs,
+        'classes': classes_qs,
+        'active_centre': active_centre,
+        'selected_centre_id': centre_id,
+        'selected_class_id': class_id,
+        'selected_month': selected_month,
+        'selected_year': selected_year,
+        'status_filter': status_filter,
+        'search_query': search_query,
+        'months': months,
+        'years': years,
+        'total_students_count': len(student_fee_rows),
+        'grand_total_fixed': grand_total_fixed,
+        'grand_total_paid': grand_total_paid,
+        'grand_total_pending': grand_total_pending,
+    })
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin)
@@ -1712,5 +2076,379 @@ def guidelines_view(request):
         'show_parent': show_parent,
         'show_admin': show_admin
     })
+
+
+# --- Teacher Self-Attendance & Admin Approval / Salary Views ---
+
+def _format_minutes(total_minutes):
+    hours, rem = divmod(int(total_minutes), 60)
+    if hours and rem:
+        return f"{hours}h {rem}m"
+    elif hours:
+        return f"{hours}h"
+    return f"{rem}m"
+
+
+@login_required(login_url='teacher_login')
+def teacher_self_attendance_view(request):
+    profile = getattr(request.user, 'profile', None)
+    if not (request.user.is_superuser or request.user.is_staff or (profile and profile.role in ['teacher', 'admin'])):
+        messages.error(request, 'Access denied. Teacher account required.')
+        return redirect('landing_page')
+
+    if profile:
+        assigned_centres = list(profile.get_centres())
+    else:
+        assigned_centres = list(Centre.objects.all().order_by('name'))
+
+    if profile and profile.role == 'teacher':
+        direct_subjects = Subject.objects.filter(teachers=request.user).select_related(
+            'class_group', 'class_group__centre'
+        )
+        if direct_subjects.exists():
+            assigned_subjects = direct_subjects.distinct().order_by('class_group__name', 'name')
+        else:
+            subject_filter = Q(class_group__teacher=request.user)
+            if assigned_centres:
+                subject_filter |= Q(class_group__centre__in=assigned_centres)
+            assigned_subjects = Subject.objects.filter(subject_filter).select_related(
+                'class_group', 'class_group__centre'
+            ).distinct().order_by('class_group__name', 'name')
+    else:
+        assigned_subjects = Subject.objects.all().select_related(
+            'class_group', 'class_group__centre'
+        ).order_by('class_group__name', 'name')
+
+    today = timezone.now().date()
+
+    if request.method == 'POST':
+        from datetime import datetime
+        date_str = request.POST.get('date', '').strip()
+        time_in_str = request.POST.get('time_in', '').strip()
+        time_out_str = request.POST.get('time_out', '').strip()
+        centre_id = request.POST.get('centre_id', '').strip()
+        subject_id = request.POST.get('subject_id', '').strip()
+        other_subject = request.POST.get('other_subject', '').strip()
+        portion = request.POST.get('portion', '').strip()
+
+        # Resolve centre
+        selected_centre = None
+        if len(assigned_centres) == 1:
+            selected_centre = assigned_centres[0]
+        elif len(assigned_centres) > 1:
+            if not centre_id:
+                messages.error(request, 'Please select a centre.')
+                return redirect('teacher_self_attendance')
+            allowed_ids = {c.id for c in assigned_centres}
+            try:
+                cid = int(centre_id)
+            except ValueError:
+                cid = None
+            if cid not in allowed_ids:
+                messages.error(request, 'Selected centre is not assigned to your account.')
+                return redirect('teacher_self_attendance')
+            selected_centre = next((c for c in assigned_centres if c.id == cid), None)
+        elif centre_id:
+            selected_centre = Centre.objects.filter(id=centre_id).first()
+
+        # Parse date & times
+        try:
+            att_date = datetime.strptime(date_str, '%Y-%m-%d').date() if date_str else today
+        except ValueError:
+            messages.error(request, 'Invalid date format.')
+            return redirect('teacher_self_attendance')
+
+        try:
+            t_in = datetime.strptime(time_in_str[:5], '%H:%M').time()
+            t_out = datetime.strptime(time_out_str[:5], '%H:%M').time()
+        except ValueError:
+            messages.error(request, 'Please enter valid Time In and Time Out values.')
+            return redirect('teacher_self_attendance')
+
+        if t_out <= t_in:
+            messages.error(request, 'Time Out must be later than Time In.')
+            return redirect('teacher_self_attendance')
+
+        # Resolve subject or other subject
+        selected_subject = None
+        if subject_id == 'other' or not subject_id:
+            if not other_subject:
+                messages.error(request, 'Please enter the subject name when selecting Other.')
+                return redirect('teacher_self_attendance')
+        else:
+            selected_subject = assigned_subjects.filter(id=subject_id).first()
+            if not selected_subject:
+                messages.error(request, 'Invalid subject selected.')
+                return redirect('teacher_self_attendance')
+            other_subject = ''
+
+        if not portion:
+            messages.error(request, 'Please describe the portion covered.')
+            return redirect('teacher_self_attendance')
+
+        TeacherAttendance.objects.create(
+            teacher=request.user,
+            centre=selected_centre,
+            date=att_date,
+            time_in=t_in,
+            time_out=t_out,
+            subject=selected_subject,
+            other_subject=other_subject,
+            portion=portion,
+            status='pending',
+        )
+        messages.success(request, 'Attendance marked successfully and sent for admin approval.')
+        return redirect('teacher_self_attendance')
+
+    my_attendances = TeacherAttendance.objects.filter(teacher=request.user).select_related(
+        'centre', 'subject', 'subject__class_group', 'approved_by'
+    )
+    pending_count = my_attendances.filter(status='pending').count()
+    approved_this_month = my_attendances.filter(
+        status='approved', date__year=today.year, date__month=today.month
+    )
+    approved_month_minutes = sum(a.duration_minutes for a in approved_this_month)
+    approved_month_hours = (Decimal(approved_month_minutes) / Decimal(60)).quantize(
+        Decimal('0.01'), rounding=ROUND_HALF_UP
+    )
+    hourly_rate = profile.hourly_rate if profile else Decimal('0.00')
+    approved_month_salary = (approved_month_hours * hourly_rate).quantize(
+        Decimal('0.01'), rounding=ROUND_HALF_UP
+    )
+
+    return render(request, 'tuition/teacher_self_attendance.html', {
+        'assigned_centres': assigned_centres,
+        'assigned_subjects': assigned_subjects,
+        'my_attendances': my_attendances,
+        'today': today,
+        'pending_count': pending_count,
+        'approved_month_count': approved_this_month.count(),
+        'approved_month_hours': approved_month_hours,
+        'approved_month_display': _format_minutes(approved_month_minutes),
+        'approved_month_salary': approved_month_salary,
+    })
+
+
+@login_required(login_url='teacher_login')
+def teacher_delete_attendance_view(request, attendance_id):
+    entry = get_object_or_404(TeacherAttendance, id=attendance_id, teacher=request.user)
+    if request.method == 'POST':
+        if entry.status != 'pending':
+            messages.error(request, 'Only pending attendance entries can be deleted.')
+        else:
+            entry.delete()
+            messages.success(request, 'Pending attendance entry removed.')
+    return redirect('teacher_self_attendance')
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_teacher_attendance_view(request):
+    import calendar
+    active_centre = get_admin_centre(request)
+    now = timezone.now()
+
+    month_param = request.GET.get('month', str(now.month))
+    year_param = request.GET.get('year', str(now.year))
+    teacher_id = request.GET.get('teacher_id', '').strip()
+    active_tab = request.GET.get('tab', '').strip()
+
+    try:
+        selected_year = int(year_param)
+    except ValueError:
+        selected_year = now.year
+
+    if month_param == 'all':
+        selected_month = 'all'
+    else:
+        try:
+            selected_month = int(month_param)
+            if selected_month < 1 or selected_month > 12:
+                selected_month = now.month
+        except ValueError:
+            selected_month = now.month
+
+    base_qs = TeacherAttendance.objects.select_related(
+        'teacher', 'teacher__profile', 'centre', 'subject', 'subject__class_group', 'approved_by'
+    )
+    teachers_qs = User.objects.filter(profile__role='teacher').select_related(
+        'profile', 'profile__centre'
+    ).prefetch_related('profile__centres').order_by('first_name', 'username')
+
+    if active_centre:
+        base_qs = base_qs.filter(centre=active_centre)
+        teachers_qs = filter_teachers_by_centre(teachers_qs, active_centre)
+
+    if teacher_id:
+        base_qs = base_qs.filter(teacher_id=teacher_id)
+
+    pending_list = base_qs.filter(status='pending')
+
+    period_qs = base_qs.filter(date__year=selected_year)
+    if selected_month != 'all':
+        period_qs = period_qs.filter(date__month=selected_month)
+
+    approved_list = list(period_qs.filter(status='approved'))
+    rejected_list = list(period_qs.filter(status='rejected'))
+
+    # Build salary breakdown per teacher from approved entries
+    teacher_stats = {}
+    target_teachers = teachers_qs.filter(id=teacher_id) if teacher_id else teachers_qs
+    for t in target_teachers:
+        rate = t.profile.hourly_rate if hasattr(t, 'profile') else Decimal('0.00')
+        teacher_stats[t.id] = {
+            'teacher': t,
+            'sessions': 0,
+            'total_minutes': 0,
+            'hourly_rate': rate,
+        }
+
+    for entry in approved_list:
+        t = entry.teacher
+        if t.id not in teacher_stats:
+            rate = t.profile.hourly_rate if hasattr(t, 'profile') else Decimal('0.00')
+            teacher_stats[t.id] = {
+                'teacher': t,
+                'sessions': 0,
+                'total_minutes': 0,
+                'hourly_rate': rate,
+            }
+        teacher_stats[t.id]['sessions'] += 1
+        teacher_stats[t.id]['total_minutes'] += entry.duration_minutes
+
+    salary_rows = []
+    grand_total_minutes = 0
+    grand_total_salary = Decimal('0.00')
+
+    for stat in teacher_stats.values():
+        mins = stat['total_minutes']
+        hours_dec = (Decimal(mins) / Decimal(60)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        rate = stat['hourly_rate']
+        salary = (hours_dec * rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        grand_total_minutes += mins
+        grand_total_salary += salary
+        salary_rows.append({
+            'teacher': stat['teacher'],
+            'sessions': stat['sessions'],
+            'total_minutes': mins,
+            'total_hours': hours_dec,
+            'hours_display': _format_minutes(mins),
+            'hourly_rate': rate,
+            'salary': salary,
+        })
+
+    salary_rows.sort(key=lambda r: (-r['total_minutes'], r['teacher'].first_name.lower(), r['teacher'].username.lower()))
+    grand_total_hours = (Decimal(grand_total_minutes) / Decimal(60)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+    if active_tab not in ['pending', 'approved', 'salary']:
+        active_tab = 'pending' if pending_list.exists() else 'approved'
+
+    months = [(i, calendar.month_name[i]) for i in range(1, 13)]
+    years = list(range(now.year - 2, now.year + 2))
+
+    return render(request, 'tuition/admin_teacher_attendance.html', {
+        'pending_list': pending_list,
+        'approved_list': approved_list,
+        'rejected_list': rejected_list,
+        'salary_rows': salary_rows,
+        'teachers': teachers_qs,
+        'active_centre': active_centre,
+        'selected_month': selected_month,
+        'selected_year': selected_year,
+        'selected_teacher_id': teacher_id,
+        'active_tab': active_tab,
+        'months': months,
+        'years': years,
+        'pending_count': pending_list.count(),
+        'approved_count': len(approved_list),
+        'grand_total_hours': grand_total_hours,
+        'grand_total_hours_display': _format_minutes(grand_total_minutes),
+        'grand_total_salary': grand_total_salary,
+    })
+
+
+def _redirect_admin_teacher_attendance(request, default_tab='pending'):
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER')
+    if next_url and '/portal/teacher-attendance/' in next_url:
+        return redirect(next_url)
+    return redirect(f"{reverse('admin_teacher_attendance')}?tab={default_tab}")
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_approve_teacher_attendance_view(request, attendance_id):
+    entry = get_object_or_404(TeacherAttendance, id=attendance_id)
+    active_centre = get_admin_centre(request)
+    if active_centre and entry.centre != active_centre:
+        messages.error(request, 'You do not have permission to approve this attendance record.')
+        return redirect('admin_teacher_attendance')
+
+    if request.method == 'POST':
+        entry.status = 'approved'
+        entry.approved_by = request.user
+        entry.approved_at = timezone.now()
+        entry.admin_remarks = request.POST.get('admin_remarks', '').strip()
+        entry.save()
+        messages.success(request, f"Approved attendance for {entry.teacher.get_full_name() or entry.teacher.username} ({entry.date}).")
+    return _redirect_admin_teacher_attendance(request, default_tab='pending')
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_reject_teacher_attendance_view(request, attendance_id):
+    entry = get_object_or_404(TeacherAttendance, id=attendance_id)
+    active_centre = get_admin_centre(request)
+    if active_centre and entry.centre != active_centre:
+        messages.error(request, 'You do not have permission to reject this attendance record.')
+        return redirect('admin_teacher_attendance')
+
+    if request.method == 'POST':
+        entry.status = 'rejected'
+        entry.approved_by = request.user
+        entry.approved_at = timezone.now()
+        entry.admin_remarks = request.POST.get('admin_remarks', '').strip()
+        entry.save()
+        messages.success(request, f"Rejected attendance for {entry.teacher.get_full_name() or entry.teacher.username} ({entry.date}).")
+    return _redirect_admin_teacher_attendance(request, default_tab='pending')
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_approve_all_teacher_attendance_view(request):
+    active_centre = get_admin_centre(request)
+    if request.method == 'POST':
+        qs = TeacherAttendance.objects.filter(status='pending')
+        if active_centre:
+            qs = qs.filter(centre=active_centre)
+        updated = qs.update(
+            status='approved',
+            approved_by=request.user,
+            approved_at=timezone.now(),
+        )
+        messages.success(request, f'Approved {updated} pending teacher attendance record(s).')
+    return _redirect_admin_teacher_attendance(request, default_tab='approved')
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_update_teacher_rate_view(request, teacher_id):
+    teacher = get_object_or_404(User, id=teacher_id, profile__role='teacher')
+    active_centre = get_admin_centre(request)
+    if active_centre and not teacher.profile.get_centres().filter(id=active_centre.id).exists():
+        messages.error(request, 'You do not have permission to update this teacher.')
+        return redirect('admin_teacher_attendance')
+
+    if request.method == 'POST':
+        raw_rate = request.POST.get('hourly_rate', '').strip()
+        try:
+            rate = Decimal(raw_rate)
+            if rate < 0:
+                raise InvalidOperation
+            teacher.profile.hourly_rate = rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            teacher.profile.save(update_fields=['hourly_rate'])
+            messages.success(request, f"Updated hourly rate for {teacher.get_full_name() or teacher.username} to ₹{teacher.profile.hourly_rate}/hr.")
+        except InvalidOperation:
+            messages.error(request, 'Please enter a valid non-negative hourly rate.')
+    return _redirect_admin_teacher_attendance(request, default_tab='salary')
 
 

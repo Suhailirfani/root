@@ -9,6 +9,8 @@ urlpatterns = [
     
     path('teacher/', views.teacher_login_view, name='teacher_login'),
     path('teacher/dashboard/', views.teacher_dashboard_view, name='teacher_dashboard'),
+    path('teacher/my-attendance/', views.teacher_self_attendance_view, name='teacher_self_attendance'),
+    path('teacher/my-attendance/<int:attendance_id>/delete/', views.teacher_delete_attendance_view, name='teacher_delete_attendance'),
     path('teacher/logout/', views.teacher_logout_view, name='teacher_logout'),
     path('teacher/class/<int:class_id>/attendance/', views.mark_attendance_view, name='mark_attendance'),
     path('teacher/class/<int:class_id>/monthly_attendance/', views.monthly_attendance_view, name='monthly_attendance'),
@@ -30,6 +32,7 @@ urlpatterns = [
     path('portal/classes/<int:class_id>/edit/', views.admin_edit_class_view, name='admin_edit_class'),
     path('portal/classes/<int:class_id>/delete/', views.admin_delete_class_view, name='admin_delete_class'),
     path('portal/classes/<int:class_id>/subjects/', views.admin_subjects_view, name='admin_subjects'),
+    path('portal/subjects/', views.admin_all_subjects_view, name='admin_all_subjects'),
     path('portal/subjects/<int:subject_id>/edit/', views.admin_edit_subject_view, name='admin_edit_subject'),
     path('portal/subjects/<int:subject_id>/delete/', views.admin_delete_subject_view, name='admin_delete_subject'),
     path('portal/class/<int:class_id>/marks/view/', views.view_marks_view, name='view_marks'),
@@ -43,6 +46,11 @@ urlpatterns = [
     path('portal/teachers/<int:teacher_id>/edit/', views.admin_edit_teacher_view, name='admin_edit_teacher'),
     path('portal/teachers/<int:teacher_id>/delete/', views.admin_delete_teacher_view, name='admin_delete_teacher'),
     path('portal/teachers/bulk/', views.admin_bulk_teachers_view, name='admin_bulk_teachers'),
+    path('portal/teacher-attendance/', views.admin_teacher_attendance_view, name='admin_teacher_attendance'),
+    path('portal/teacher-attendance/<int:attendance_id>/approve/', views.admin_approve_teacher_attendance_view, name='admin_approve_teacher_attendance'),
+    path('portal/teacher-attendance/<int:attendance_id>/reject/', views.admin_reject_teacher_attendance_view, name='admin_reject_teacher_attendance'),
+    path('portal/teacher-attendance/approve-all/', views.admin_approve_all_teacher_attendance_view, name='admin_approve_all_teacher_attendance'),
+    path('portal/teacher-attendance/update-rate/<int:teacher_id>/', views.admin_update_teacher_rate_view, name='admin_update_teacher_rate'),
     path('portal/exams/', views.admin_exams_view, name='admin_exams'),
     path('portal/exams/<int:exam_id>/edit/', views.admin_edit_exam_view, name='admin_edit_exam'),
     path('portal/exams/<int:exam_id>/delete/', views.admin_delete_exam_view, name='admin_delete_exam'),
@@ -54,6 +62,7 @@ urlpatterns = [
     path('portal/switch-centre/<int:centre_id>/', views.admin_switch_centre_view, name='admin_switch_centre'),
 
     # Fee Management URLs
+    path('portal/fees/', views.admin_fees_view, name='admin_fees'),
     path('portal/students/<int:student_id>/fees/', views.admin_student_fees_view, name='admin_student_fees'),
     path('dashboard/fees/', views.parent_fee_details_view, name='parent_fee_details'),
     path('guidelines/', views.guidelines_view, name='guidelines'),

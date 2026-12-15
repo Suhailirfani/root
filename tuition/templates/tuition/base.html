@@ -116,10 +116,13 @@
 
                         {% if request.user.is_superuser or request.user.profile.role == 'admin' %}
                             <a href="{% url 'admin_dashboard' %}" class="text-brand-600 hover:text-brand-500 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">Dashboard</a>
+                            <a href="{% url 'admin_fees' %}" class="text-gray-600 hover:text-gray-900 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">Fees</a>
+                            <a href="{% url 'admin_teacher_attendance' %}" class="text-gray-600 hover:text-gray-900 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">Teacher Attendance</a>
                             <a href="{% url 'guidelines' %}" class="text-gray-500 hover:text-gray-900 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">നിർദ്ദേശങ്ങൾ (Help)</a>
                             <a href="{% url 'admin_logout' %}" class="text-gray-500 hover:text-gray-900 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">Logout ({{ request.user.username }})</a>
                         {% else %}
                             <a href="{% url 'teacher_dashboard' %}" class="text-brand-600 hover:text-brand-500 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">Dashboard</a>
+                            <a href="{% url 'teacher_self_attendance' %}" class="text-purple-600 hover:text-purple-700 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">My Attendance</a>
                             <a href="{% url 'guidelines' %}" class="text-gray-500 hover:text-gray-900 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors">നിർദ്ദേശങ്ങൾ (Help)</a>
                             <a href="{% url 'teacher_logout' %}" class="text-gray-500 hover:text-gray-900 px-2 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap">Logout ({{ request.user.username }})</a>
                         {% endif %}
@@ -149,8 +152,8 @@
 
     <!-- Footer -->
     <footer class="bg-white border-t border-gray-200 mt-auto">
-        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-            <p class="text-center text-sm text-gray-500">&copy; {% now "Y" %} ROOT Tuition Centre. All rights reserved.</p>
+        <div class="max-w-7xl mx-auto py-3 px-4 sm:px-6 lg:px-8">
+            <p class="text-center text-xs text-gray-500">&copy; {% now "Y" %} ROOT Tuition Centre. All rights reserved.</p>
         </div>
     </footer>
 
