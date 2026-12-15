@@ -1713,9 +1713,7 @@ def admin_delete_centre_view(request, centre_id):
 import calendar
 from .models import StudentFee, FeePayment
 
-@login_required(login_url='admin_login')
-@user_passes_test(is_admin)
-def admin_fees_view(request):
+def _get_admin_fees_data(request):
     active_centre = get_admin_centre(request)
     now = timezone.now()
 
@@ -1745,7 +1743,8 @@ def admin_fees_view(request):
         students_qs = students_qs.filter(
             Q(first_name__icontains=search_query) |
             Q(last_name__icontains=search_query) |
-            Q(student_id__icontains=search_query)
+            Q(student_id__icontains=search_query) |
+            Q(class_group__name__icontains=search_query)
         )
 
     students = list(students_qs.order_by('class_group__centre__name', 'class_group__name', 'first_name', 'last_name'))
@@ -1850,7 +1849,7 @@ def admin_fees_view(request):
     months = [(i, calendar.month_name[i]) for i in range(1, 13)]
     years = list(range(now.year - 2, now.year + 2))
 
-    return render(request, 'tuition/admin_fees.html', {
+    return {
         'student_fee_rows': student_fee_rows,
         'centre_fee_groups': centre_fee_groups,
         'centres_list': centres_qs,
@@ -1868,7 +1867,171 @@ def admin_fees_view(request):
         'grand_total_fixed': grand_total_fixed,
         'grand_total_paid': grand_total_paid,
         'grand_total_pending': grand_total_pending,
-    })
+    }
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_fees_view(request):
+    context = _get_admin_fees_data(request)
+    return render(request, 'tuition/admin_fees.html', context)
+
+
+@login_required(login_url='admin_login')
+@user_passes_test(is_admin)
+def admin_fees_export_excel_view(request):
+    import re
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    data = _get_admin_fees_data(request)
+    groups = data['centre_fee_groups']
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+
+    title_font = Font(bold=True, size=13, color='FFFFFF')
+    title_fill = PatternFill(start_color='BE123C', end_color='BE123C', fill_type='solid')
+    header_font = Font(bold=True, size=11, color='FFFFFF')
+    header_fill = PatternFill(start_color='1F2937', end_color='1F2937', fill_type='solid')
+    sub_font = Font(bold=True, size=10, color='111827')
+    sub_fill = PatternFill(start_color='F3F4F6', end_color='F3F4F6', fill_type='solid')
+    grand_font = Font(bold=True, size=11, color='065F46')
+    grand_fill = PatternFill(start_color='D1FAE5', end_color='D1FAE5', fill_type='solid')
+    thin_border = Border(
+        left=Side(style='thin', color='E5E7EB'),
+        right=Side(style='thin', color='E5E7EB'),
+        top=Side(style='thin', color='E5E7EB'),
+        bottom=Side(style='thin', color='E5E7EB'),
+    )
+    status_labels = {
+        'paid': 'Paid',
+        'partial': 'Partial',
+        'pending': 'Pending',
+        'not_set': 'Not Set',
+    }
+
+    period_parts = []
+    if data['selected_month'] != 'all':
+        period_parts.append(calendar.month_name[data['selected_month']])
+    if data['selected_year'] != 'all':
+        period_parts.append(str(data['selected_year']))
+    period_label = ' '.join(period_parts) if period_parts else 'All Time'
+
+    def _safe_sheet_name(raw_name, used):
+        cleaned = re.sub(r'[:\\/?*\[\]]', '', raw_name).strip() or 'Fees'
+        base = cleaned[:31]
+        candidate = base
+        idx = 2
+        while candidate in used:
+            suffix = f' ({idx})'
+            candidate = f'{base[:31 - len(suffix)]}{suffix}'
+            idx += 1
+        used.add(candidate)
+        return candidate
+
+    def _populate_sheet(sheet, sheet_title, sheet_groups, include_grand_total=True):
+        headers = ['Student ID', 'Student Name', 'Centre', 'Class', 'Total Fee (₹)', 'Paid (₹)', 'Pending Fee (₹)', 'Status']
+        sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(headers))
+        t_cell = sheet.cell(row=1, column=1, value=f'ROOT Tuition — {sheet_title} ({period_label})')
+        t_cell.font = title_font
+        t_cell.fill = title_fill
+        t_cell.alignment = Alignment(horizontal='left', vertical='center')
+        sheet.row_dimensions[1].height = 26
+
+        for col_idx, h in enumerate(headers, start=1):
+            c = sheet.cell(row=2, column=col_idx, value=h)
+            c.font = header_font
+            c.fill = header_fill
+            c.alignment = Alignment(horizontal='right' if col_idx in (5, 6, 7) else 'left', vertical='center')
+            c.border = thin_border
+        sheet.row_dimensions[2].height = 22
+
+        row_idx = 3
+        tot_fixed = Decimal('0.00')
+        tot_paid = Decimal('0.00')
+        tot_pending = Decimal('0.00')
+
+        for grp in sheet_groups:
+            for item in grp['rows']:
+                st = item['student']
+                vals = [
+                    st.student_id,
+                    st.full_name,
+                    grp['centre_name'],
+                    st.class_group.name,
+                    float(item['total_fixed']),
+                    float(item['total_paid']),
+                    float(item['pending_fee']),
+                    status_labels.get(item['status'], item['status']),
+                ]
+                for col_idx, val in enumerate(vals, start=1):
+                    cell = sheet.cell(row=row_idx, column=col_idx, value=val)
+                    cell.border = thin_border
+                    if col_idx in (5, 6, 7):
+                        cell.number_format = '#,##0.00'
+                        cell.alignment = Alignment(horizontal='right')
+                row_idx += 1
+
+            # Centre subtotal row
+            sub_vals = ['', '', f"{grp['centre_name']} Subtotal", f"{len(grp['rows'])} student(s)",
+                        float(grp['total_fixed']), float(grp['total_paid']), float(grp['total_pending']), '']
+            for col_idx, val in enumerate(sub_vals, start=1):
+                cell = sheet.cell(row=row_idx, column=col_idx, value=val)
+                cell.font = sub_font
+                cell.fill = sub_fill
+                cell.border = thin_border
+                if col_idx in (5, 6, 7):
+                    cell.number_format = '#,##0.00'
+                    cell.alignment = Alignment(horizontal='right')
+            row_idx += 1
+
+            tot_fixed += grp['total_fixed']
+            tot_paid += grp['total_paid']
+            tot_pending += grp['total_pending']
+
+        if include_grand_total and len(sheet_groups) > 1:
+            grand_vals = ['', '', 'GRAND TOTAL', f"{sum(len(g['rows']) for g in sheet_groups)} student(s)",
+                          float(tot_fixed), float(tot_paid), float(tot_pending), '']
+            for col_idx, val in enumerate(grand_vals, start=1):
+                cell = sheet.cell(row=row_idx, column=col_idx, value=val)
+                cell.font = grand_font
+                cell.fill = grand_fill
+                cell.border = thin_border
+                if col_idx in (5, 6, 7):
+                    cell.number_format = '#,##0.00'
+                    cell.alignment = Alignment(horizontal='right')
+
+        # Auto-fit column widths
+        col_widths = [14, 24, 18, 18, 16, 16, 16, 12]
+        for idx, width in enumerate(col_widths, start=1):
+            col_letter = openpyxl.utils.get_column_letter(idx)
+            sheet.column_dimensions[col_letter].width = width
+
+    used_names = set()
+    if len(groups) == 1:
+        ws.title = _safe_sheet_name(groups[0]['centre_name'], used_names)
+        _populate_sheet(ws, f"Fee Report — {groups[0]['centre_name']}", groups, include_grand_total=False)
+        filename_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', groups[0]['centre_name']).strip('_') or 'centre'
+    else:
+        ws.title = _safe_sheet_name('All Centres', used_names)
+        _populate_sheet(ws, 'Fee Report (All Centres)', groups, include_grand_total=True)
+        for grp in groups:
+            c_ws = wb.create_sheet(title=_safe_sheet_name(grp['centre_name'], used_names))
+            _populate_sheet(c_ws, f"Fee Report — {grp['centre_name']}", [grp], include_grand_total=False)
+        filename_slug = 'all_centres'
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    today_str = timezone.now().date().strftime('%Y-%m-%d')
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="fees_{filename_slug}_{today_str}.xlsx"'
+    return response
 
 @login_required(login_url='admin_login')
 @user_passes_test(is_admin)

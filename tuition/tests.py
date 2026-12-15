@@ -999,6 +999,44 @@ class AdminFeeManagementTests(TestCase):
         self.assertEqual(resp_town.context['grand_total_paid'], self.Decimal('2500.00'))
         self.assertEqual(resp_town.context['grand_total_pending'], self.Decimal('1500.00'))
 
+    def test_admin_fees_export_excel(self):
+        import io
+        import openpyxl
+
+        # 1. Export all centres -> creates 'All Centres' + separate tab for each centre
+        resp = self.admin_client.get(reverse('admin_fees_export_excel'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp['Content-Type'],
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        self.assertIn('.xlsx', resp['Content-Disposition'])
+
+        wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+        self.assertIn('All Centres', wb.sheetnames)
+        self.assertIn('Town Branch', wb.sheetnames)
+        self.assertIn('City Branch', wb.sheetnames)
+
+        # Verify Town Branch sheet contains F001 and F002
+        town_ws = wb['Town Branch']
+        student_ids = [town_ws.cell(row=r, column=1).value for r in range(3, town_ws.max_row + 1)]
+        self.assertIn('F001', student_ids)
+        self.assertIn('F002', student_ids)
+        self.assertNotIn('F003', student_ids)
+
+        # 2. Export filtered to City Branch + search query
+        resp_city = self.admin_client.get(reverse('admin_fees_export_excel'), {
+            'centre_id': self.city_branch.id,
+            'q': 'Rohan',
+        })
+        self.assertEqual(resp_city.status_code, 200)
+        wb_city = openpyxl.load_workbook(io.BytesIO(resp_city.content))
+        self.assertEqual(wb_city.sheetnames, ['City Branch'])
+        city_ws = wb_city['City Branch']
+        self.assertEqual(city_ws.cell(row=3, column=1).value, 'F003')
+        self.assertEqual(city_ws.cell(row=3, column=7).value, 1500.0)
+
+
 
 
 

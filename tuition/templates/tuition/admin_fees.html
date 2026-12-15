@@ -11,7 +11,13 @@
             <h1 class="text-xl font-bold text-gray-900">Fee Management</h1>
             <p class="text-xs sm:text-sm text-gray-500">Track total fees, paid amounts, and pending dues separated by centre.</p>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a id="download-excel-btn" href="{% url 'admin_fees_export_excel' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download Excel
+            </a>
             <a href="{% url 'admin_students' %}" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors">
                 Manage Students
             </a>
@@ -173,6 +179,17 @@
                 <span class="px-2.5 py-1 rounded-lg {% if group.total_pending > 0 %}bg-red-50 text-red-700{% else %}bg-emerald-50 text-emerald-700{% endif %} font-bold">
                     Pending: &#8377;<span data-centre-pending>{{ group.total_pending|floatformat:2 }}</span>
                 </span>
+                {% if group.centre %}
+                <a href="{% url 'admin_fees_export_excel' %}?centre_id={{ group.centre.id }}&class_id={{ selected_class_id }}&month={{ selected_month }}&year={{ selected_year }}&status={{ status_filter }}&q={{ search_query|urlencode }}"
+                   data-centre-excel-btn
+                   data-base-url="{% url 'admin_fees_export_excel' %}?centre_id={{ group.centre.id }}&class_id={{ selected_class_id }}&month={{ selected_month }}&year={{ selected_year }}&status={{ status_filter }}"
+                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    Excel
+                </a>
+                {% endif %}
             </div>
         </div>
 
@@ -383,6 +400,20 @@
             if (sumPaidMob) sumPaidMob.textContent = Math.round(totalPaid);
             if (sumPending) sumPending.textContent = totalPending.toFixed(2);
             if (sumPendingMob) sumPendingMob.textContent = Math.round(totalPending);
+
+            // Sync Excel download links with live Instant Search query
+            const mainExcelBtn = document.getElementById('download-excel-btn');
+            if (mainExcelBtn) {
+                const url = new URL(mainExcelBtn.href, window.location.origin);
+                if (q) url.searchParams.set('q', searchInput.value.trim());
+                else url.searchParams.delete('q');
+                mainExcelBtn.href = url.pathname + (url.search || '');
+            }
+            document.querySelectorAll('[data-centre-excel-btn]').forEach(btn => {
+                const base = btn.dataset.baseUrl;
+                if (!base) return;
+                btn.href = q ? `${base}&q=${encodeURIComponent(searchInput.value.trim())}` : base;
+            });
         }
 
         searchInput.addEventListener('input', applyInstantSearch);

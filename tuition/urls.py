@@ -63,6 +63,7 @@ urlpatterns = [
 
     # Fee Management URLs
     path('portal/fees/', views.admin_fees_view, name='admin_fees'),
+    path('portal/fees/export-excel/', views.admin_fees_export_excel_view, name='admin_fees_export_excel'),
     path('portal/students/<int:student_id>/fees/', views.admin_student_fees_view, name='admin_student_fees'),
     path('dashboard/fees/', views.parent_fee_details_view, name='parent_fee_details'),
     path('guidelines/', views.guidelines_view, name='guidelines'),

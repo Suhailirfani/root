@@ -8,3 +8,4 @@ tzdata==2023.4
 html5lib==1.1
 reportlab==4.2.5
 xhtml2pdf==0.2.16
+openpyxl==3.1.5
